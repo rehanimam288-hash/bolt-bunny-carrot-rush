@@ -583,8 +583,8 @@ function buildChaser(kind){
 const CHASERS=[
   Object.assign(buildChaser('wolf'),{s:1.16,x:-0.85,z:0.20,phase:0.0,menu:[-1.85, 0.90],over:[-1.90, 1.20]}),
   Object.assign(buildChaser('fox'), {s:0.94,x: 0.90,z:0.00,phase:2.1,menu:[ 1.65, 0.80],over:[ 1.85, 1.10]}),
-  Object.assign(buildChaser('fox'), {s:0.84,x:-1.85,z:0.85,phase:4.0,menu:[-3.00, 1.90],over:[-2.70, 2.60]}),
-  Object.assign(buildChaser('wolf'),{s:1.00,x: 1.90,z:1.05,phase:1.2,menu:[ 2.35, 2.00],over:[ 2.00, 2.70]})
+  Object.assign(buildChaser('fox'), {s:0.84,x:-1.85,z:0.85,phase:4.0,menu:[-0.95, 3.30],over:[-2.70, 2.60],menuBoost:0.40}),
+  Object.assign(buildChaser('wolf'),{s:1.00,x: 1.90,z:1.05,phase:1.2,menu:[ 0.80, 3.50],over:[ 2.00, 2.70],menuBoost:0.40})
 ];
 for(const c of CHASERS)c.group.scale.setScalar(c.s);
 let packX=0, packPhase=0, snapSfxCd=0;
@@ -622,7 +622,7 @@ function animateChasers(dt){
     const pounceY=state==='over'?Math.abs(Math.sin(time*5.2+c.phase))*0.34:0;
     const py=(state==='over'?pounceY:prowlY)*(1-e)+gallopY*e;
     c.group.position.set(px,py-0.03,pz);
-    c.group.scale.setScalar(c.s*(1+(1-e)*0.12));
+    c.group.scale.setScalar(c.s*(1+(1-e)*(c.menuBoost||0.12)));
     const chaseYaw=(c.x<0?-0.30:0.30)+Math.sin(time*0.9+c.phase)*0.06;
     let frontYaw;
     if(state==='over')frontYaw=front[0]<0?-0.55:0.55; // heads turned toward camera, fangs showing
