@@ -581,10 +581,10 @@ function buildChaser(kind){
   return {kind,group:g,body,head,jaw,tongue,ears,legs,tailSegs,blob,snapT:rnd(1,3),lunge:0};
 }
 const CHASERS=[
-  Object.assign(buildChaser('wolf'),{s:1.16,x:-0.68,z:0.20,phase:0.0,menu:[-2.05,-3.10],over:[-1.80,-0.55]}),
-  Object.assign(buildChaser('fox'), {s:0.94,x: 0.72,z:0.00,phase:2.1,menu:[ 2.05,-2.90],over:[ 1.80,-0.45]}),
-  Object.assign(buildChaser('fox'), {s:0.84,x:-1.85,z:0.85,phase:4.0,menu:[-2.90,-5.60],over:[-2.40, 0.85]}),
-  Object.assign(buildChaser('wolf'),{s:1.00,x: 1.90,z:1.05,phase:1.2,menu:[ 2.90,-5.80],over:[ 2.40, 0.95]})
+  Object.assign(buildChaser('wolf'),{s:1.16,x:-0.85,z:0.20,phase:0.0,menu:[-2.30, 3.20],over:[-1.90, 1.20]}),
+  Object.assign(buildChaser('fox'), {s:0.94,x: 0.90,z:0.00,phase:2.1,menu:[ 2.30, 3.00],over:[ 1.90, 1.10]}),
+  Object.assign(buildChaser('fox'), {s:0.84,x:-1.85,z:0.85,phase:4.0,menu:[-3.20, 5.60],over:[-2.70, 2.60]}),
+  Object.assign(buildChaser('wolf'),{s:1.00,x: 1.90,z:1.05,phase:1.2,menu:[ 3.20, 5.80],over:[ 2.70, 2.70]})
 ];
 for(const c of CHASERS)c.group.scale.setScalar(c.s);
 let packX=0, packPhase=0, snapSfxCd=0;
@@ -598,7 +598,7 @@ function animateChasers(dt){
   const e=camBlend*camBlend*(3-2*camBlend);           // 0 menu front, 1 gameplay behind
   packPhase+=dt*(running?8.5+speed*0.55:2.4);
   packX+=(laneX*LANE_W-packX)*Math.min(1,dt*2.1);     // they react to lane changes with a lag
-  const groupZ=3.62-danger*1.92;                      // danger 0.18→z3.27 (bottom edge), 1→z1.70 (at his heels)
+  const groupZ=3.78-danger*1.78;                      // danger 0.18→z3.46 (bottom edge), 1→z2.00 (at his heels, not on him)
   M.amberEye.emissiveIntensity=0.65+danger*1.1;
   if(snapSfxCd>0)snapSfxCd-=dt;
   for(const c of CHASERS){
@@ -617,15 +617,15 @@ function animateChasers(dt){
     const chaseZ=groupZ+c.z+lungeZ;
     const px=front[0]+(chaseX-front[0])*e;
     const pz=front[1]+(chaseZ-front[1])*e;
-    const gallopY=Math.abs(Math.sin(ph))*0.17;
+    const gallopY=Math.abs(Math.sin(ph))*0.10;
     const prowlY=Math.abs(Math.sin(ph*0.9))*0.035;
     const pounceY=state==='over'?Math.abs(Math.sin(time*5.2+c.phase))*0.34:0;
     const py=(state==='over'?pounceY:prowlY)*(1-e)+gallopY*e;
-    c.group.position.set(px,py,pz);
+    c.group.position.set(px,py-0.03,pz);
     const chaseYaw=(c.x<0?-0.30:0.30)+Math.sin(time*0.9+c.phase)*0.06;
     let frontYaw;
     if(state==='over'){const dx=-front[0],dz=-front[1];frontYaw=Math.atan2(-dx,-dz);}
-    else frontYaw=front[0]<0?Math.PI+0.38:Math.PI-0.38;
+    else frontYaw=front[0]<0?-0.34:0.34;
     c.group.rotation.y=lerpAngle(frontYaw,chaseYaw,e);
     c.blob.position.x=px; c.blob.position.z=pz+0.1;
     const bs=c.s*(1.05-py*0.25); c.blob.scale.set(bs*0.8,bs*1.5,1);
@@ -660,8 +660,8 @@ function animateChasers(dt){
       const prowlOff=(leg.front===(leg.side<0))?0:Math.PI;
       const gPh=ph+gallopOff+(leg.side<0?0.22:0);
       const pPh=ph*0.9+prowlOff;
-      leg.hip.rotation.x=Math.sin(gPh)*0.88*runAmt+Math.sin(pPh)*0.38*(1-runAmt);
-      const fold=Math.max(0,Math.sin(gPh-0.8))*(leg.front?0.95:0.75);
+      leg.hip.rotation.x=Math.sin(gPh)*0.72*runAmt+Math.sin(pPh)*0.38*(1-runAmt);
+      const fold=Math.max(0,Math.sin(gPh-0.8))*(leg.front?0.68:0.52);
       leg.knee.rotation.x=fold*runAmt+Math.max(0,Math.sin(pPh-0.7))*0.4*(1-runAmt);
     }
     // tail streams and waves
@@ -1185,7 +1185,7 @@ function gameOver(){
   if(Poki&&Poki.gameplayStop)Poki.gameplayStop();
   setTimeout(()=>{
     if(state!=='over')return;
-    $('overTitle').textContent=isBest?'★ NEW BEST! ★':'OUCH!';
+    $('overTitle').textContent=isBest?'★ NEW BEST! ★':'CAUGHT! 🐺';
     $('overStars').textContent=finalScore>=6000?'★★★':finalScore>=2500?'★★☆':finalScore>=800?'★☆☆':'☆☆☆';
     $('reviveBtn').style.display=revived?'none':'inline-block';
     $('finalScore').textContent=finalScore.toLocaleString();
@@ -1194,7 +1194,7 @@ function gameOver(){
     $('overBest').textContent='★ BEST '+best.toLocaleString();
     $('overMission').textContent=missionDone?'🎯 Mission complete! Next: '+MISSIONS[missionIdx].text:'🎯 Mission: '+MISSIONS[missionIdx].text;
     $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none';
-  },850);
+  },1450);
 }
 function pauseGame(on){
   if(on&&state==='playing'){state='paused';$('pausePanel').classList.remove('hidden');stopMusic();}
