@@ -330,6 +330,11 @@ const M={
   red:new THREE.MeshStandardMaterial({color:0xd93a3a,roughness:.5}),
   stone:new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:.95,flatShading:true})
 };
+for(const m of Object.values(M)){
+  if(m.color)m.color.convertSRGBToLinear();
+  if(m.emissive)m.emissive.convertSRGBToLinear();
+  m.userData.srgbDone=true;
+}
 const GEO={
   sphere:new THREE.SphereGeometry(1,24,18),
   sphereLow:new THREE.SphereGeometry(1,14,10),
@@ -410,7 +415,7 @@ const B={}; // animated parts
     B.ears.push(ear);
   }
   // sporty headband
-  const band=new THREE.Mesh(new THREE.TorusGeometry(0.395,0.058,10,30),M.band);
+  const band=new THREE.Mesh(new THREE.TorusGeometry(0.375,0.055,10,30),M.band);
   band.position.set(0,0.27,0.02); band.rotation.x=Math.PI/2-0.10;
   band.scale.set(1.02,0.97,1);
   band.castShadow=true; head.add(band);
@@ -1356,7 +1361,7 @@ function frame(now){
   scene.traverse(o=>{
     const mats=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
     for(const m of mats){
-      if(seen.has(m))continue; seen.add(m);
+      if(seen.has(m)||m.userData.srgbDone)continue; seen.add(m);
       if(m.color)m.color.convertSRGBToLinear();
       if(m.emissive)m.emissive.convertSRGBToLinear();
     }
