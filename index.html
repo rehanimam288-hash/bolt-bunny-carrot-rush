@@ -50,6 +50,10 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #banner small{display:block;font-size:15px;letter-spacing:4px;color:#ffd93d}
 .stars{font-size:34px;letter-spacing:6px;color:#ffd93d;text-shadow:0 3px 10px rgba(0,0,0,.5);min-height:42px}
 #vignette{position:absolute;inset:0;pointer-events:none;z-index:3;background:radial-gradient(92% 78% at 50% 45%,transparent 64%,rgba(18,5,38,.34) 100%)}
+#dangerVin{position:absolute;inset:0;pointer-events:none;z-index:3;opacity:0;background:radial-gradient(88% 74% at 50% 46%,transparent 52%,rgba(200,20,20,.55) 100%)}
+#danger{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom));z-index:4;pointer-events:none;display:none;align-items:center;gap:7px;background:rgba(20,8,45,.55);border:1.5px solid rgba(255,255,255,.35);border-radius:999px;padding:6px 13px;backdrop-filter:blur(4px);font-weight:900;font-size:12px;letter-spacing:1.5px}
+#dangerBar{width:104px;height:9px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden}
+#dangerFill{height:100%;width:20%;border-radius:99px;background:linear-gradient(90deg,#ffd93d,#ff7b35,#ff2e2e);transition:width .25s}
 #loading{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:linear-gradient(180deg,#2b6cb0,#63b3ed 55%,#68b96b);font-weight:900;font-size:20px;text-shadow:0 2px 8px rgba(0,0,0,.4);transition:opacity .4s}
 #loading .ring{width:52px;height:52px;border-radius:50%;border:6px solid rgba(255,255,255,.35);border-top-color:#ffd93d;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -64,13 +68,14 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   <div class="pill" id="scorePill">0</div>
   <div class="pill" id="distPill">0m</div>
 </div>
-<div id="vignette"></div><div id="combo"></div><div id="power"></div><div id="banner"></div>
+<div id="vignette"></div><div id="dangerVin"></div><div id="combo"></div><div id="power"></div><div id="banner"></div>
+<div id="danger"><span>🐾 PACK</span><div id="dangerBar"><div id="dangerFill"></div></div></div>
 <div id="count" style="display:none"></div>
 
 <div class="panel" id="menu">
   <div class="logo"><span class="a">BOLT</span> <span class="b">BUNNY</span></div>
   <div class="sub">CARROT RUSH 3D</div>
-  <div class="tag">Dodge • Jump • Slide • Grab every carrot!</div>
+  <div class="tag">🦊🐺 The pack is right behind you — RUN!</div>
   <div class="spacer"></div>
   <button class="btn" id="playBtn">▶ PLAY</button>
   <div class="how">
@@ -145,7 +150,12 @@ const sfx={
   near:()=>tone(1180,.14,'sine',.09,1560),
   smash:()=>{noiseHit(.18,.16);tone(180,.22,'square',.12,60);},
   zone:()=>{[392,523,659,784].forEach((f,i)=>tone(f,.22,'triangle',.13,null,i*.09));},
-  golden:()=>{[1046,1318,1568,2093].forEach((f,i)=>tone(f,.18,'sine',.11,null,i*.06));}
+  golden:()=>{[1046,1318,1568,2093].forEach((f,i)=>tone(f,.18,'sine',.11,null,i*.06));},
+  // the pack: synthesized barks / growls / howl (no audio files)
+  bark:(vol,delay,pitch)=>{const p=pitch||1;tone(340*p,.13,'square',vol||.12,140*p,delay||0);tone(210*p,.16,'sawtooth',(vol||.12)*.7,95*p,delay||0);noiseHit(.09,(vol||.12)*.8,delay||0,1400);},
+  growl:(vol,delay)=>{for(let i=0;i<7;i++)tone(72+((i%2)*16),.11,'sawtooth',(vol||.1)*(1-i*.09),58,(delay||0)+i*.075);noiseHit(.5,(vol||.1)*.5,delay||0,420);},
+  howl:()=>{tone(415,.55,'sine',.11,660);tone(660,.7,'sine',.11,587,.5);tone(587,.8,'sine',.09,392,1.15);tone(830,.5,'triangle',.03,990,.1);},
+  snap:()=>{noiseHit(.05,.16,0,2600);tone(900,.05,'square',.05,300);}
 };
 const CHORDS=[[261,329,392],[220,261,329],[174,220,261],[196,246,293]];
 function startMusic(){
@@ -283,6 +293,17 @@ const leafTex=canvasTex(256,256,(g,w,h)=>{
   }
   g.globalAlpha=1;
 },true);
+function furStreaks(base,shades){return canvasTex(256,256,(g,w,h)=>{
+  g.fillStyle=base;g.fillRect(0,0,w,h);
+  for(let i=0;i<5200;i++){
+    g.strokeStyle=shades[i%shades.length];g.globalAlpha=rnd(.35,.85);g.lineWidth=rnd(1,2.2);
+    const x=Math.random()*w,y=Math.random()*h,l=rnd(5,13);
+    g.beginPath();g.moveTo(x,y);g.lineTo(x+rnd(-2,2),y+l);g.stroke();
+  }
+  g.globalAlpha=1;
+},true);}
+const foxTex=furStreaks('#d96a1e',['#f08a35','#c25414','#ffa14f','#a8430e','#ffb26b','#8f3a0c']);
+const wolfTex=furStreaks('#6d7683',['#8b95a3','#565f6b','#a7b0bc','#454e59','#c2cad4','#39414b']);
 function glowTex(color){
   return canvasTex(128,128,(g)=>{
     const gr=g.createRadialGradient(64,64,2,64,64,62);
@@ -328,7 +349,17 @@ const M={
   water:new THREE.MeshStandardMaterial({color:0x3d8fd1,roughness:.08,metalness:.25,transparent:true,opacity:.88}),
   hive:new THREE.MeshStandardMaterial({color:0xf2b83d,roughness:.75}),
   red:new THREE.MeshStandardMaterial({color:0xd93a3a,roughness:.5}),
-  stone:new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:.95,flatShading:true})
+  stone:new THREE.MeshStandardMaterial({color:0xd8d2c2,roughness:.95,flatShading:true}),
+  fox:new THREE.MeshStandardMaterial({map:foxTex,bumpMap:foxTex,bumpScale:.012,roughness:.96}),
+  foxDark:new THREE.MeshStandardMaterial({map:foxTex,color:0xd8a878,roughness:.96}),
+  wolf:new THREE.MeshStandardMaterial({map:wolfTex,bumpMap:wolfTex,bumpScale:.012,roughness:.96}),
+  wolfDark:new THREE.MeshStandardMaterial({map:wolfTex,color:0xaab4c2,roughness:.96}),
+  wolfLight:new THREE.MeshStandardMaterial({map:wolfTex,color:0xe8edf2,roughness:.97}),
+  packCream:new THREE.MeshStandardMaterial({map:creamTex,roughness:.97}),
+  teeth:new THREE.MeshStandardMaterial({color:0xfffdf2,roughness:.35}),
+  tongue:new THREE.MeshStandardMaterial({color:0xe56b8c,roughness:.5}),
+  packNose:new THREE.MeshStandardMaterial({color:0x17110d,roughness:.25}),
+  amberEye:new THREE.MeshStandardMaterial({color:0x2a1503,emissive:0xff9500,emissiveIntensity:.85,roughness:.2})
 };
 for(const m of Object.values(M)){
   if(m.color)m.color.convertSRGBToLinear();
@@ -462,6 +493,187 @@ const B={}; // animated parts
     new THREE.MeshBasicMaterial({color:0x1d2b16,transparent:true,opacity:.34,depthWrite:false}));
   B.blob.rotation.x=-Math.PI/2; B.blob.position.y=0.035; scene.add(B.blob);
 })();
+
+/* ---------------- The Pack: 2 foxes + 2 wolves chasing Bolt ----------------
+   Real 3D quadrupeds modelled from primitives, facing -Z like the bunny.
+   They lurk behind him in the menu, gallop after him in game (closer when
+   he stumbles, further back when he runs clean) and pounce on game over. */
+function buildChaser(kind){
+  const fox=kind==='fox';
+  const fur=fox?M.fox:M.wolf, dark=fox?M.foxDark:M.wolfDark, light=fox?M.packCream:M.wolfLight;
+  const g=new THREE.Group(); scene.add(g);
+  const body=new THREE.Group(); g.add(body);
+  ball(fur,0,0.98,-0.38,0.46,0.48,0.56,body);                 // chest
+  ball(fur,0,1.00,0.42,0.48,0.50,0.56,body);                  // hips
+  ball(light,0,0.72,-0.02,0.35,0.33,0.64,body);               // belly
+  ball(dark,0,1.34,0.02,0.40,0.28,0.72,body);                 // saddle
+  ball(light,0,1.02,-0.80,0.42,0.46,0.34,body);               // neck ruff
+  // head
+  const head=new THREE.Group(); head.position.set(0,1.30,-0.98); body.add(head);
+  ball(fur,0,0,0,0.34,0.32,0.36,head);                        // skull
+  ball(fur,0.21,-0.09,-0.10,0.18,0.17,0.20,head);             // cheeks
+  ball(fur,-0.21,-0.09,-0.10,0.18,0.17,0.20,head);
+  ball(dark,0,0.17,-0.22,0.30,0.13,0.22,head);                // brow ridge
+  ball(fur,0,-0.07,-0.44,0.19,0.16,0.35,head);                // muzzle
+  ball(light,0,-0.16,-0.42,0.16,0.10,0.30,head);              // muzzle underside
+  ball(M.packNose,0,-0.03,-0.76,0.105,0.09,0.10,head);        // nose
+  for(const s of[-1,1]){                                       // fangs
+    const fang=part(GEO.cone,M.teeth,s*0.125,-0.27,-0.60,0.045,0.17,0.045,head);
+    fang.rotation.x=Math.PI;
+    const fang2=part(GEO.cone,M.teeth,s*0.07,-0.24,-0.68,0.028,0.10,0.028,head);
+    fang2.rotation.x=Math.PI;
+  }
+  const jaw=new THREE.Group(); jaw.position.set(0,-0.18,-0.14); head.add(jaw);
+  ball(light,0,-0.06,-0.28,0.15,0.09,0.32,jaw);               // lower jaw
+  for(const s of[-1,1]){
+    const lf=part(GEO.cone,M.teeth,s*0.105,0.03,-0.46,0.032,0.12,0.032,jaw);
+  }
+  const tongue=part(GEO.box,M.tongue,0,-0.03,-0.40,0.13,0.035,0.36,jaw);
+  tongue.rotation.x=0.18;
+  ball(M.tongue,0,-0.09,-0.57,0.065,0.03,0.07,jaw,true);      // tongue tip
+  const ears=[];
+  for(const s of[-1,1]){
+    const eg=new THREE.Group(); eg.position.set(s*0.20,0.10,-0.30); head.add(eg);
+    ball(M.amberEye,0,0,0,0.068,0.078,0.05,eg);                // glowing amber eye
+    ball(M.packNose,0,0,-0.045,0.028,0.045,0.02,eg,true);     // pupil
+    const hl=ball(M.white,-0.025,0.03,-0.05,0.016,0.016,0.012,eg,true); hl.castShadow=false;
+    const brow=part(GEO.box,dark,s*0.01,0.115,-0.02,0.19,0.05,0.07,eg);
+    brow.rotation.z=s*0.55;                                    // angry brows
+    const ear=new THREE.Group(); ear.position.set(s*0.21,0.27,0.04); head.add(ear);
+    const es=fox?1:0.72;
+    part(GEO.cone,fur,0,0.20*es,0,0.165*es,0.46*es,0.085*es,ear);
+    part(GEO.cone,M.pink,0,0.16*es,-0.035,0.095*es,0.32*es,0.04*es,ear);
+    if(fox)part(GEO.cone,dark,0,0.42,0,0.07,0.14,0.04,ear);    // dark ear tip
+    ear.rotation.z=s*0.16;
+    ears.push(ear);
+  }
+  // legs: pivot at shoulder/hip, knee joint, dark "socks", paw
+  const legs=[];
+  for(const front of[true,false])for(const s of[-1,1]){
+    const hip=new THREE.Group();
+    hip.position.set(s*(front?0.30:0.35),front?0.92:0.98,front?-0.52:0.50);
+    body.add(hip);
+    if(front)ball(fur,0,-0.27,0,0.16,0.34,0.20,hip);
+    else{const th=ball(fur,s*0.04,-0.24,0.04,0.23,0.42,0.32,hip);th.rotation.x=0.25;}
+    const knee=new THREE.Group(); knee.position.set(0,front?-0.54:-0.58,front?0:0.10); hip.add(knee);
+    ball(dark,0,-0.20,0,0.11,0.27,0.13,knee);
+    ball(dark,0,-0.43,-0.09,0.13,0.09,0.21,knee);             // paw
+    for(let tI=-1;tI<=1;tI++){
+      const claw=part(GEO.cone,M.packNose,tI*0.07,-0.46,-0.24,0.022,0.07,0.022,knee,true);
+      claw.rotation.x=-Math.PI/2.3;
+    }
+    legs.push({hip,knee,front,side:s});
+  }
+  // tail: chained segments, bushy for fox (white tip), sleeker for wolf
+  const tailSegs=[]; let tParent=body;
+  for(let i=0;i<3;i++){
+    const seg=new THREE.Group();
+    seg.position.set(0,i===0?1.14:0,i===0?0.90:0.34);
+    tParent.add(seg);
+    const r=(fox?[0.20,0.26,0.22]:[0.15,0.17,0.14])[i];
+    const mat=i===2?(fox?M.packCream:dark):fur;
+    ball(mat,0,0,0.16,r,r*0.95,0.34,seg);
+    tailSegs.push(seg); tParent=seg;
+  }
+  const blob=new THREE.Mesh(new THREE.CircleGeometry(0.95,24),
+    new THREE.MeshBasicMaterial({color:0x1d2b16,transparent:true,opacity:.32,depthWrite:false}));
+  blob.rotation.x=-Math.PI/2; blob.position.y=0.03; scene.add(blob);
+  return {kind,group:g,body,head,jaw,tongue,ears,legs,tailSegs,blob,snapT:rnd(1,3),lunge:0};
+}
+const CHASERS=[
+  Object.assign(buildChaser('wolf'),{s:1.16,x:-0.68,z:0.20,phase:0.0,menu:[-2.05,-3.10],over:[-1.80,-0.55]}),
+  Object.assign(buildChaser('fox'), {s:0.94,x: 0.72,z:0.00,phase:2.1,menu:[ 2.05,-2.90],over:[ 1.80,-0.45]}),
+  Object.assign(buildChaser('fox'), {s:0.84,x:-1.85,z:0.85,phase:4.0,menu:[-2.90,-5.60],over:[-2.40, 0.85]}),
+  Object.assign(buildChaser('wolf'),{s:1.00,x: 1.90,z:1.05,phase:1.2,menu:[ 2.90,-5.80],over:[ 2.40, 0.95]})
+];
+for(const c of CHASERS)c.group.scale.setScalar(c.s);
+let packX=0, packPhase=0, snapSfxCd=0;
+function lerpAngle(a,b,k){
+  let d=(b-a)%(Math.PI*2);
+  if(d>Math.PI)d-=Math.PI*2; if(d<-Math.PI)d+=Math.PI*2;
+  return a+d*k;
+}
+function animateChasers(dt){
+  const running=state==='playing'||state==='count';
+  const e=camBlend*camBlend*(3-2*camBlend);           // 0 menu front, 1 gameplay behind
+  packPhase+=dt*(running?8.5+speed*0.55:2.4);
+  packX+=(laneX*LANE_W-packX)*Math.min(1,dt*2.1);     // they react to lane changes with a lag
+  const groupZ=3.62-danger*1.92;                      // danger 0.18→z3.27 (bottom edge), 1→z1.70 (at his heels)
+  M.amberEye.emissiveIntensity=0.65+danger*1.1;
+  if(snapSfxCd>0)snapSfxCd-=dt;
+  for(const c of CHASERS){
+    const ph=packPhase+c.phase;
+    // snap/lunge when close
+    c.snapT-=dt;
+    if(c.snapT<=0){
+      c.snapT=rnd(1.1,2.6)/(0.4+danger);
+      if(running&&danger>0.52){c.lunge=1;if(danger>0.72&&snapSfxCd<=0){sfx.snap();snapSfxCd=0.7;}}
+    }
+    if(c.lunge>0)c.lunge=Math.max(0,c.lunge-dt*3.2);
+    const lungeZ=-Math.sin(c.lunge*Math.PI)*0.42;
+    // positions: menu lurk / game-over pounce ring <-> chase formation
+    const front=state==='over'?c.over:c.menu;
+    const chaseX=packX+c.x+Math.sin(time*0.9+c.phase)*0.13;
+    const chaseZ=groupZ+c.z+lungeZ;
+    const px=front[0]+(chaseX-front[0])*e;
+    const pz=front[1]+(chaseZ-front[1])*e;
+    const gallopY=Math.abs(Math.sin(ph))*0.17;
+    const prowlY=Math.abs(Math.sin(ph*0.9))*0.035;
+    const pounceY=state==='over'?Math.abs(Math.sin(time*5.2+c.phase))*0.34:0;
+    const py=(state==='over'?pounceY:prowlY)*(1-e)+gallopY*e;
+    c.group.position.set(px,py,pz);
+    const chaseYaw=(c.x<0?-0.30:0.30)+Math.sin(time*0.9+c.phase)*0.06;
+    let frontYaw;
+    if(state==='over'){const dx=-front[0],dz=-front[1];frontYaw=Math.atan2(-dx,-dz);}
+    else frontYaw=front[0]<0?Math.PI+0.38:Math.PI-0.38;
+    c.group.rotation.y=lerpAngle(frontYaw,chaseYaw,e);
+    c.blob.position.x=px; c.blob.position.z=pz+0.1;
+    const bs=c.s*(1.05-py*0.25); c.blob.scale.set(bs*0.8,bs*1.5,1);
+    // body: gallop pitch + stretch, prowl sway in menu, excited bounce on catch
+    const runAmt=e*(running?1:0.4);
+    c.body.rotation.x=Math.sin(ph+0.5)*0.15*runAmt+(1-e)*(state==='over'?-0.12:0.05+Math.sin(time*1.3+c.phase)*0.03);
+    c.body.rotation.z=Math.sin(ph)*0.045*runAmt+(1-e)*Math.sin(time*1.1+c.phase)*0.05;
+    const stretch=Math.sin(ph+0.9)*0.06*runAmt;
+    c.body.scale.set(1-stretch*0.4,1-stretch*0.3,1+stretch);
+    // head: low and locked on Bolt, snapping when close; sniffing prowl in menu
+    const snap=Math.sin(c.lunge*Math.PI);
+    c.head.rotation.x=(0.16+Math.sin(ph+1.1)*0.09+snap*0.38)*runAmt+(1-e)*(state==='over'?-0.05:0.22+Math.sin(time*0.8+c.phase)*0.14);
+    c.head.rotation.y=(c.x<0?-0.34:0.34)*runAmt+(1-e)*Math.sin(time*0.55+c.phase*2)*0.30;
+    c.head.position.z=-0.98-snap*0.22*runAmt;
+    // jaw: panting open while running, snaps shut on lunge, barking on catch
+    let jawOpen;
+    if(state==='over')jawOpen=0.25+Math.abs(Math.sin(time*6.5+c.phase*3))*0.5;
+    else jawOpen=(0.30+Math.sin(time*11+c.phase*4)*0.10)*(0.35+0.65*runAmt);
+    jawOpen*=1-snap*0.92;
+    c.jaw.rotation.x=jawOpen;
+    c.tongue.visible=running||state==='over';
+    c.tongue.rotation.x=0.18+Math.sin(time*13+c.phase)*0.14;
+    // ears stream back at speed, upright + twitchy while lurking
+    for(let i=0;i<2;i++){
+      const tw=(state==='menu'&&Math.sin(time*2.7+c.phase+i*2.4)>0.965)?Math.sin(time*40)*0.18:0;
+      c.ears[i].rotation.x=(-0.06+tw)*(1-runAmt)+(0.62+Math.sin(ph-0.8+i)*0.13)*runAmt;
+      c.ears[i].rotation.z=(i===0?-1:1)*(0.16+runAmt*0.14);
+    }
+    // legs: bounding gallop (front pair / hind pair), diagonal prowl in menu
+    for(const leg of c.legs){
+      const gallopOff=leg.front?0:Math.PI*0.92;
+      const prowlOff=(leg.front===(leg.side<0))?0:Math.PI;
+      const gPh=ph+gallopOff+(leg.side<0?0.22:0);
+      const pPh=ph*0.9+prowlOff;
+      leg.hip.rotation.x=Math.sin(gPh)*0.88*runAmt+Math.sin(pPh)*0.38*(1-runAmt);
+      const fold=Math.max(0,Math.sin(gPh-0.8))*(leg.front?0.95:0.75);
+      leg.knee.rotation.x=fold*runAmt+Math.max(0,Math.sin(pPh-0.7))*0.4*(1-runAmt);
+    }
+    // tail streams and waves
+    c.tailSegs.forEach((seg,i)=>{
+      seg.rotation.x=(-0.28-i*0.10)*(1-runAmt)+(-0.62-i*0.08+Math.sin(ph-i*0.9)*0.16)*runAmt;
+      seg.rotation.y=Math.sin(time*(running?7:3.2)+c.phase-i*1.1)*(running?0.20:0.34);
+    });
+    // paw dust when the pack is close
+    if(state==='playing'&&danger>0.45&&Math.random()<dt*7)
+      spawnParticle(px+rnd(-.3,.3),0.16,pz+0.7,0xf5ead2,rnd(.3,.55),rnd(.35,.6),rnd(-.4,.4),rnd(.4,1),rnd(1.2,2.2),-1.2,0.5);
+  }
+}
 
 /* ---------------- Environment ---------------- */
 const groundMat=new THREE.MeshStandardMaterial({map:grassTex,roughness:1});
@@ -864,6 +1076,7 @@ let state='menu'; // menu | count | playing | paused | over
 let lane=0, laneX=0, jumpY=0, jumpV=0, sliding=0, runPhase=0;
 let speed=0, dist=0, score=0, carrots=0, combo=0, comboTimer=0;
 let magnet=0, shield=false, invuln=0, shake=0, star=0, multi=0, revived=false;
+let danger=0.35, prevDanger=0.35, surgeT=38; // how close the pack is, 0..1
 let squash=0, dustT=0, lastZone=-1, lastMile=0, nearCount=0, time=0, blinkT=2.4, earTwitch=0;
 let objects=[], spawnGap=0, camBlend=0; // camBlend 0=front(menu) 1=behind(game)
 let best=+(localStorage.getItem('boltBunnyBest')||0);
@@ -933,33 +1146,36 @@ function banner(main,sub){
   bannerTimer=setTimeout(()=>b.classList.remove('show'),1900);
 }
 function showMenu(){
-  state='menu'; stopMusic(); clearObjects();
+  state='menu'; stopMusic(); clearObjects(); danger=0.35;
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;shield=false;star=0;magnet=0;multi=0;
   $('menu').classList.remove('hidden'); $('over').classList.add('hidden'); $('pausePanel').classList.add('hidden');
-  $('hud').style.display='none'; $('pauseBtn').style.display='none';
+  $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none';
   $('menuBest').textContent=best>0?('★ BEST '+best.toLocaleString()+'   🥕 '+bestCarrots):'';
   $('menuMission').textContent='🎯 Mission: '+MISSIONS[missionIdx].text;
-  $('menuStats').textContent=totalRuns>0?('Runs '+totalRuns+'  •  Total 🥕 '+totalCarrots.toLocaleString()):'Real 3D • 4 zones • Star power • Golden carrots!';
+  $('menuStats').textContent=totalRuns>0?('Runs '+totalRuns+'  •  Total 🥕 '+totalCarrots.toLocaleString()):'Real 3D • 4 zones • Outrun the foxes & wolves!';
 }
 function startRun(){
   audio(); sfx.click(); clearObjects();
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;score=0;carrots=0;combo=0;comboTimer=0;
   magnet=0;shield=false;invuln=0;shake=0;star=0;multi=0;revived=false;squash=0;
   lastZone=-1;lastMile=0;nearCount=0;missionDone=false;
+  danger=0.88; prevDanger=0.88; surgeT=rnd(32,46); packX=0; // pack right at his heels at GO!
   speed=14; spawnGap=30;
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pausePanel').classList.add('hidden');
-  $('hud').style.display='flex'; $('pauseBtn').style.display='block';
+  $('hud').style.display='flex'; $('pauseBtn').style.display='block'; $('danger').style.display='flex';
   state='count';
   if(Poki&&Poki.gameplayStart)Poki.gameplayStart();
   let n=3; const c=$('count'); c.style.display='flex'; c.textContent=n; sfx.count(false);
   const iv=setInterval(()=>{ n--;
     if(n>0){c.textContent=n;sfx.count(false);}
-    else if(n===0){c.textContent='GO!';sfx.count(true);state='playing';startMusic();}
+    else if(n===0){c.textContent='GO!';sfx.count(true);state='playing';startMusic();
+      sfx.bark(.13,0.05,0.8);sfx.bark(.11,0.28,1.3);sfx.growl(.09,0.45);banner('THE PACK IS BEHIND YOU!','RUN, BOLT, RUN');}
     else{clearInterval(iv);c.style.display='none';}
   },520);
 }
 function gameOver(){
-  state='over'; stopMusic(); sfx.crash(); shake=0.55;
+  state='over'; stopMusic(); sfx.crash(); shake=0.55; danger=1; // the pack pounces!
+  sfx.bark(.14,0.12,0.8);sfx.bark(.12,0.38,1.3);sfx.bark(.11,0.62,1.05);sfx.growl(.12,0.8);
   burst(laneX*LANE_W,1.4,0,0xffd93d,26,3.2);
   const finalScore=Math.floor(score);
   const isBest=finalScore>best;
@@ -977,7 +1193,7 @@ function gameOver(){
     $('finalDist').textContent=Math.floor(dist)+'m';
     $('overBest').textContent='★ BEST '+best.toLocaleString();
     $('overMission').textContent=missionDone?'🎯 Mission complete! Next: '+MISSIONS[missionIdx].text:'🎯 Mission: '+MISSIONS[missionIdx].text;
-    $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none';
+    $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none';
   },850);
 }
 function pauseGame(on){
@@ -1038,8 +1254,9 @@ $('reviveBtn').onclick=()=>{
   for(const o of objects) if(o.z>-34){scene.remove(o.mesh);o.hit=true;}
   objects=objects.filter(o=>!o.hit);
   shield=true; invuln=3; sliding=0; jumpY=0; jumpV=0; laneX=lane;
-  $('over').classList.add('hidden'); $('hud').style.display='flex'; $('pauseBtn').style.display='block';
-  state='playing'; startMusic(); banner('BACK IN THE RACE!','SHIELD ON');
+  danger=0.22; prevDanger=0.22; packX=laneX*LANE_W; surgeT=rnd(30,44); // pack falls back
+  $('over').classList.add('hidden'); $('hud').style.display='flex'; $('pauseBtn').style.display='block'; $('danger').style.display='flex';
+  state='playing'; startMusic(); banner('YOU ESCAPED THE PACK!','SHIELD ON'); sfx.growl(.07,0.2);
   if(Poki&&Poki.gameplayStart)Poki.gameplayStart();
 };
 $('menuBtn').onclick=()=>{sfx.click();showMenu();};
@@ -1068,6 +1285,17 @@ function update(dt){
   if(invuln>0)invuln-=dt;
   if(squash>0)squash-=dt*4.5;
   if(comboTimer>0){comboTimer-=dt;if(comboTimer<=0)combo=0;}
+  // the pack: clean running shakes them off, stumbles let them close in
+  prevDanger=danger;
+  const dangerFloor=0.16+Math.max(0,speed-20)*0.012;
+  if(danger>dangerFloor)danger=Math.max(dangerFloor,danger-dt*0.062*(star>0?2.4:1));
+  surgeT-=dt;
+  if(surgeT<=0&&dist>350){
+    surgeT=rnd(34,52); danger=Math.min(0.92,danger+0.38);
+    banner('THE PACK IS COMING!','RUN, BOLT, RUN'); sfx.howl(); sfx.bark(.1,0.9,1.25);
+  }
+  if(prevDanger<0.75&&danger>=0.75){sfx.growl(.10);sfx.bark(.09,0.35,0.85);}
+  $('dangerFill').style.width=Math.round(danger*100)+'%';
   const zi=zoneIdx();
   if(zi!==lastZone){ if(lastZone!==-1){banner(ZONES[zi].name,'ZONE '+(zi+1));sfx.zone();} lastZone=zi; }
   const mile=Math.floor(dist/500);
@@ -1092,7 +1320,7 @@ function update(dt){
     if(!o.passed&&o.z>1.6){
       o.passed=true;
       if(OBSTACLES.includes(o.type)&&Math.abs(o.lane-laneX)<1.05){
-        nearCount++;score+=15*(multi>0?2:1);sfx.near();
+        nearCount++;score+=15*(multi>0?2:1);sfx.near();danger=Math.max(0.14,danger-0.035);
         floater(new THREE.Vector3(laneX*LANE_W,2.9,0),'NEAR MISS +15','#a5f3fc');
       }
     }
@@ -1100,7 +1328,7 @@ function update(dt){
       if(o.type==='carrot'){
         const myH=0.85+jumpY-(sliding>0?0.35:0);
         if(Math.abs(myH-o.h)<0.95||magnet>0){
-          o.hit=true;carrots++;combo++;comboTimer=2.2;
+          o.hit=true;carrots++;combo++;comboTimer=2.2;danger=Math.max(0.14,danger-(o.golden?0.02:0.0035));
           const cv=(o.golden?100:25+combo*2)*(multi>0?2:1);
           score+=cv;
           if(o.golden)sfx.golden();else sfx.carrot(combo);
@@ -1113,7 +1341,7 @@ function update(dt){
         const at=new THREE.Vector3(laneX*LANE_W,3.0,0);
         if(o.type==='magnet'){magnet=8;floater(at,'🧲 MAGNET!','#7ef0e6');}
         else if(o.type==='shield'){shield=true;floater(at,'🛡 SHIELD!','#7ef0e6');}
-        else if(o.type==='star'){star=6;banner('STAR POWER!','SMASH THROUGH');}
+        else if(o.type==='star'){star=6;danger=Math.min(danger,0.30);banner('STAR POWER!','THE PACK BACKS OFF');sfx.growl(.06,0.3);}
         else{multi=10;floater(at,'✖2 SCORE!','#ffd93d');}
         burst(laneX*LANE_W,1.3,0,0x7ef0e6,20,3,0.45);
       }else{
@@ -1127,8 +1355,11 @@ function update(dt){
           burst(o.lane*LANE_W,1.0,0,0xffb340,26,3.6,0.5);
         }else if(!safe&&invuln<=0){
           if(shield){
-            shield=false;invuln=1.6;o.hit=true;shake=Math.max(shake,0.35);sfx.crash();
+            shield=false;invuln=1.6;o.hit=true;shake=Math.max(shake,0.45);sfx.crash();
+            danger=Math.min(0.97,danger+0.40); // stumble = pack lunges close!
+            sfx.bark(.14,0.05,0.8);sfx.bark(.12,0.3,1.3);sfx.growl(.11,0.5);
             floater(new THREE.Vector3(laneX*LANE_W,3.0,0),'SHIELD SAVED YOU!','#7ef0e6');
+            floater(new THREE.Vector3(laneX*LANE_W,3.7,0),'🐺 THE PACK IS CLOSE!','#ff8a8a');
             burst(laneX*LANE_W,1.3,0,0x7ef0e6,24,3.2,0.5);
           }else{gameOver();return;}
         }
@@ -1272,7 +1503,9 @@ function animateBunny(dt){
     B.body.rotation.x=Math.sin(ph+0.6)*0.16;
     const stretch=Math.sin(ph+0.9)*0.07;
     B.body.scale.set(1-stretch*0.4,1-stretch*0.3,1+stretch);
-    B.head.rotation.set(Math.sin(ph+1.2)*0.07,0,Math.sin(ph)*0.04);
+    // scared glance back at the pack when they are close
+    const glance=danger>0.58?Math.pow(Math.max(0,Math.sin(time*0.85)),6)*0.85:0;
+    B.head.rotation.set(Math.sin(ph+1.2)*0.07,glance,Math.sin(ph)*0.04);
     const earBase=0.30+speed*0.016;
     B.ears[0].rotation.x=earBase+Math.sin(ph-0.9)*0.22;
     B.ears[1].rotation.x=earBase+0.06+Math.sin(ph-1.15)*0.22;
@@ -1312,9 +1545,9 @@ function updateCamera(dt){
   // menu / game-over: front three-quarter so the real bunny face shows
   frontPos.set(laneX*LANE_W*0.72+Math.sin(time*0.35)*1.15+2.55,2.05+Math.sin(time*0.8)*0.16,-5.5);
   frontLook.set(laneX*LANE_W*0.88,1.42,-0.3);
-  // gameplay: behind + above, follows lane gently, FOV kick with speed
-  backPos.set(laneX*LANE_W*0.55,4.35+jumpY*0.30,7.7);
-  backLook.set(laneX*LANE_W*0.78,1.30+jumpY*0.22,-9);
+  // gameplay: behind + above (pulled back so the pack fits in frame below Bolt)
+  backPos.set(laneX*LANE_W*0.55,4.95+jumpY*0.30,8.9);
+  backLook.set(laneX*LANE_W*0.78,1.25+jumpY*0.22,-9);
   camPos.lerpVectors(frontPos,backPos,e);
   camLook.lerpVectors(frontLook,backLook,e);
   if(shake>0){
@@ -1324,7 +1557,7 @@ function updateCamera(dt){
   }
   camera.position.copy(camPos);
   camera.lookAt(camLook);
-  const targetFov=58+(state==='playing'?Math.max(0,speed-14)*0.55+(star>0?5:0):0);
+  const targetFov=(state==='playing'||state==='count'?62:58)+(state==='playing'?Math.max(0,speed-14)*0.55+(star>0?5:0):0);
   if(Math.abs(camera.fov-targetFov)>0.05){
     camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*3);
     camera.updateProjectionMatrix();
@@ -1344,6 +1577,9 @@ function frame(now){
     if(state==='menu'||state==='over')runPhase+=dt*2;
     animateObjects(dt);
     animateBunny(dt);
+    animateChasers(dt);
+    $('dangerVin').style.opacity=state==='playing'?
+      (Math.max(0,(danger-0.68)/0.32)*(0.55+0.30*Math.sin(time*6))).toFixed(3):0;
     updateParticles(dt);
     updateZoneVisuals(dt,state==='menu'?0:zoneIdx());
   }
@@ -1374,6 +1610,7 @@ requestAnimationFrame(frame);
 window.__bolt={get state(){return state;},get lane(){return lane;},get laneX(){return laneX;},
   get jumpY(){return jumpY;},get sliding(){return sliding;},get dist(){return dist;},
   get score(){return score;},get carrots(){return carrots;},get objects(){return objects.length;},
+  get danger(){return danger;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2)}));},
   start:startRun,move,jump,slide,bunny,camera,THREE};
 </script>
 </body>
