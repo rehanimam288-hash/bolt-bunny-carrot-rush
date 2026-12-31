@@ -171,7 +171,7 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputEncoding=THREE.sRGBEncoding;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.12;
+renderer.toneMappingExposure=0.98;
 $('gl').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
 scene.fog=new THREE.Fog(0x9fd3f2,38,132);
@@ -321,7 +321,7 @@ const M={
   pine:new THREE.MeshStandardMaterial({map:leafTex,color:0x7fb98a,roughness:1}),
   rock:new THREE.MeshStandardMaterial({color:0x6e7a8a,roughness:.95,flatShading:true}),
   rockDark:new THREE.MeshStandardMaterial({color:0x47525f,roughness:.95,flatShading:true}),
-  carrot:new THREE.MeshStandardMaterial({color:0xe85d04,roughness:.45,emissive:0x7a2e00,emissiveIntensity:.28}),
+  carrot:new THREE.MeshStandardMaterial({color:0xc2410c,roughness:.6,emissive:0x5a1e00,emissiveIntensity:.12}),
   carrotTop:new THREE.MeshStandardMaterial({color:0x237a2e,roughness:.8}),
   gold:new THREE.MeshStandardMaterial({color:0xffc93d,roughness:.25,metalness:.65,emissive:0x8a5a00,emissiveIntensity:.45}),
   metal:new THREE.MeshStandardMaterial({color:0x5d6878,roughness:.45,metalness:.7}),
