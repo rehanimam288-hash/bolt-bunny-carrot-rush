@@ -311,7 +311,7 @@ const M={
   nose:new THREE.MeshStandardMaterial({color:0xe56b8c,roughness:.35}),
   eye:new THREE.MeshStandardMaterial({color:0x1c1410,roughness:.12,metalness:.1}),
   white:new THREE.MeshStandardMaterial({color:0xffffff,roughness:.5}),
-  scarf:new THREE.MeshStandardMaterial({color:0xe63950,roughness:.85}),
+  scarf:new THREE.MeshStandardMaterial({color:0xb81c34,roughness:.85}),
   band:new THREE.MeshStandardMaterial({color:0xffd93d,roughness:.6}),
   bark:new THREE.MeshStandardMaterial({map:barkTex,bumpMap:barkTex,bumpScale:.03,roughness:1}),
   rings:new THREE.MeshStandardMaterial({map:ringsTex,roughness:.9}),
@@ -319,10 +319,10 @@ const M={
   leaf:new THREE.MeshStandardMaterial({map:leafTex,bumpMap:leafTex,bumpScale:.04,roughness:1}),
   leafLight:new THREE.MeshStandardMaterial({map:leafTex,color:0xbfe8a8,roughness:1}),
   pine:new THREE.MeshStandardMaterial({map:leafTex,color:0x7fb98a,roughness:1}),
-  rock:new THREE.MeshStandardMaterial({color:0x8d99a8,roughness:.95,flatShading:true}),
-  rockDark:new THREE.MeshStandardMaterial({color:0x626e7d,roughness:.95,flatShading:true}),
-  carrot:new THREE.MeshStandardMaterial({color:0xf07d1a,roughness:.55}),
-  carrotTop:new THREE.MeshStandardMaterial({color:0x3f9e44,roughness:.8}),
+  rock:new THREE.MeshStandardMaterial({color:0x6e7a8a,roughness:.95,flatShading:true}),
+  rockDark:new THREE.MeshStandardMaterial({color:0x47525f,roughness:.95,flatShading:true}),
+  carrot:new THREE.MeshStandardMaterial({color:0xe85d04,roughness:.45,emissive:0x7a2e00,emissiveIntensity:.28}),
+  carrotTop:new THREE.MeshStandardMaterial({color:0x237a2e,roughness:.8}),
   gold:new THREE.MeshStandardMaterial({color:0xffc93d,roughness:.25,metalness:.65,emissive:0x8a5a00,emissiveIntensity:.45}),
   metal:new THREE.MeshStandardMaterial({color:0x5d6878,roughness:.45,metalness:.7}),
   water:new THREE.MeshStandardMaterial({color:0x3d8fd1,roughness:.08,metalness:.25,transparent:true,opacity:.88}),
@@ -401,22 +401,23 @@ const B={}; // animated parts
   // ears: long, fur outside, pink inner, darker tip — pivot at base for flop
   B.ears=[];
   for(const s of[-1,1]){
-    const ear=new THREE.Group(); ear.position.set(s*0.20,0.36,0.02); head.add(ear);
+    const ear=new THREE.Group(); ear.position.set(s*0.235,0.36,0.02); head.add(ear);
     const outer=ball(M.fur,0,0.52,0,0.155,0.56,0.075,ear);
     outer.rotation.x=0.04;
     ball(M.pink,0,0.50,-0.055,0.095,0.44,0.03,ear);
     ball(M.furDark,0,1.02,0.01,0.11,0.16,0.055,ear);           // dark tip
-    ear.rotation.z=s*0.14;
+    ear.rotation.z=s*0.20;
     B.ears.push(ear);
   }
   // sporty headband
-  const band=part(GEO.torus,M.band,0,0.16,0.02,0.46,0.46,0.46,head);
-  band.rotation.x=Math.PI/2-0.35; band.scale.set(0.47,0.47,0.30);
-  ball(M.scarf,0,0.42,-0.30,0.09,0.07,0.07,head,true);         // knot dot
+  const band=new THREE.Mesh(new THREE.TorusGeometry(0.435,0.062,10,30),M.band);
+  band.position.set(0,0.235,0.03); band.rotation.x=Math.PI/2-0.14;
+  band.castShadow=true; head.add(band);
 
   // scarf: neck ring + flowing tail segments
-  const neck=part(GEO.torus,M.scarf,0,1.42,-0.55,0.42,0.42,0.42,body);
-  neck.rotation.x=Math.PI/2-0.25; neck.scale.set(0.44,0.44,0.34);
+  const neck=new THREE.Mesh(new THREE.TorusGeometry(0.40,0.115,12,28),M.scarf);
+  neck.position.set(0,1.42,-0.55); neck.rotation.x=Math.PI/2-0.25;
+  neck.castShadow=true; body.add(neck);
   B.scarfSegs=[];
   let parent=body, px=0.30, py=1.44, pz=-0.28;
   for(let i=0;i<4;i++){
@@ -441,8 +442,8 @@ const B={}; // animated parts
     const leg=new THREE.Group(); leg.position.set(s*0.44,0.78,0.34); body.add(leg);
     const thigh=ball(M.fur,s*0.10,-0.16,-0.06,0.27,0.40,0.46,leg);
     thigh.rotation.x=0.35;
-    const foot=new THREE.Group(); foot.position.set(s*0.06,-0.62,0.10); leg.add(foot);
-    ball(M.fur,0,0,-0.24,0.155,0.105,0.44,foot);              // long foot forward
+    const foot=new THREE.Group(); foot.position.set(s*0.13,-0.64,0.02); leg.add(foot);
+    ball(M.fur,0,0,-0.28,0.175,0.115,0.50,foot);              // long foot forward
     ball(M.cream,0,-0.045,-0.30,0.13,0.06,0.36,foot);         // sole
     for(let tI=-1;tI<=1;tI++) ball(M.pink,tI*0.085,-0.02,-0.66,0.045,0.04,0.05,foot,true); // toes
     B.legs.push({leg,foot});
@@ -451,6 +452,9 @@ const B={}; // animated parts
   B.shield=ball(new THREE.MeshStandardMaterial({color:0x7ef0e6,transparent:true,opacity:.20,roughness:.1,metalness:.1,side:THREE.DoubleSide,depthWrite:false}),
     0,1.05,0,1.25,1.35,1.45,bunny);
   B.shield.castShadow=false; B.shield.visible=false;
+  B.blob=new THREE.Mesh(new THREE.CircleGeometry(0.95,26),
+    new THREE.MeshBasicMaterial({color:0x1d2b16,transparent:true,opacity:.34,depthWrite:false}));
+  B.blob.rotation.x=-Math.PI/2; B.blob.position.y=0.035; scene.add(B.blob);
 })();
 
 /* ---------------- Environment ---------------- */
@@ -579,19 +583,36 @@ for(let i=0;i<64;i++){
   const p=propMakers[i%propMakers.length]();
   const sc=rnd(0.85,1.5);
   p.scale.set(sc,sc*rnd(.9,1.15),sc);
-  p.position.set(side*rnd(6.2,15),0,-i*2.35+rnd(-1,1));
+  p.position.set(side*rnd(7.2,16),0,-i*2.35+rnd(-1,1));
+  p.traverse(m=>{if(m.isMesh)m.castShadow=false;});
   p.rotation.y=rnd(0,Math.PI*2);
   scene.add(p); props.push(p);
+}
+
+// backdrop for the front (menu) camera: trees/hills behind the bunny at +Z
+for(let i=0;i<12;i++){
+  const side=i%2?1:-1;
+  const p=(i%3===0?makePine:i%3===1?makeTree:makeBush)();
+  const sc=rnd(1.1,1.9); p.scale.set(sc,sc,sc);
+  p.position.set(side*rnd(5.5,17),0,rnd(9,34));
+  p.rotation.y=rnd(0,Math.PI*2);
+  p.traverse(m=>{if(m.isMesh)m.castShadow=false;});
+  scene.add(p);
+}
+for(let i=0;i<5;i++){
+  const hx=-42+i*21+rnd(-5,5), hr=rnd(15,24);
+  const hill=ball(hillMat,hx,-hr*0.55,rnd(52,78),hr,hr*0.6,hr,scene,true);
+  hill.castShadow=false;
 }
 
 /* ---------------- Obstacle / pickup factories ---------------- */
 function makeCarrot(golden){
   const g=new THREE.Group();
-  const body=part(GEO.cone,golden?M.gold:M.carrot,0,-0.12,0,0.21,0.78,0.21,g);
+  const body=part(GEO.cone,golden?M.gold:M.carrot,0,-0.16,0,0.20,0.95,0.20,g);
   body.rotation.x=Math.PI; // point down
   for(let i=0;i<3;i++){
-    const ring=part(GEO.torus,golden?M.gold:M.carrot,0,0.12-i*0.2,0,0.17-i*0.045,0.17-i*0.045,0.17-i*0.045,g);
-    ring.rotation.x=Math.PI/2; ring.scale.z=0.35;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(0.165-i*0.04,0.018,8,20),golden?M.gold:M.carrot);
+    ring.position.y=0.14-i*0.22; ring.rotation.x=Math.PI/2; g.add(ring);
   }
   for(let i=0;i<4;i++){
     const leaf=part(GEO.cone,M.carrotTop,Math.sin(i*1.7)*0.09,0.48,Math.cos(i*1.7)*0.09,0.075,0.5,0.075,g);
@@ -1135,7 +1156,7 @@ function scrollWorld(dt,spd){
     if(p.position.z>14){
       p.position.z-=64*2.35;
       const side=p.position.x<0?-1:1;
-      p.position.x=side*rnd(6.2,15);
+      p.position.x=side*rnd(7.2,16);
     }
   }
   for(const cl of clouds){
@@ -1181,6 +1202,9 @@ function animateBunny(dt){
   const running=state==='playing'||state==='count';
   const slidingNow=sliding>0&&jumpY<=0;
   bunny.position.set(laneX*LANE_W,jumpY,0);
+  B.blob.position.x=laneX*LANE_W; B.blob.position.z=0.05;
+  const blobS=Math.max(.45,1-jumpY*0.22); B.blob.scale.set(blobS,blobS*1.25,1);
+  B.blob.material.opacity=0.34*Math.max(.35,1-jumpY*0.3);
   bunny.rotation.z=-(lane-laneX)*0.38;
   bunny.rotation.y=(lane-laneX)*0.30;
   bunny.visible=!(invuln>0&&state==='playing'&&Math.floor(time*14)%2===0);
@@ -1218,8 +1242,8 @@ function animateBunny(dt){
     B.body.rotation.x=0.42;
     B.body.scale.set(1.04,0.82,1.16);
     B.head.rotation.set(-0.35,0,0);
-    B.ears[0].rotation.x=1.28; B.ears[1].rotation.x=1.36;
-    B.ears[0].rotation.z=-0.30; B.ears[1].rotation.z=0.30;
+    B.ears[0].rotation.x=0.98; B.ears[1].rotation.x=1.06;
+    B.ears[0].rotation.z=-0.42; B.ears[1].rotation.z=0.42;
     B.arms[0].rotation.x=0.9; B.arms[1].rotation.x=0.9;
     for(const l of B.legs){l.leg.rotation.x=-1.05;l.foot.rotation.x=0.5;}
   }else if(jumpY>0){
@@ -1279,8 +1303,8 @@ function updateCamera(dt){
   camBlend+=(wantBack-camBlend)*Math.min(1,dt*2.6);
   const e=camBlend*camBlend*(3-2*camBlend);
   // menu / game-over: front three-quarter so the real bunny face shows
-  frontPos.set(Math.sin(time*0.35)*1.15+2.55,2.05+Math.sin(time*0.8)*0.16,-5.5);
-  frontLook.set(laneX*LANE_W*0.4,1.42,-0.3);
+  frontPos.set(laneX*LANE_W*0.72+Math.sin(time*0.35)*1.15+2.55,2.05+Math.sin(time*0.8)*0.16,-5.5);
+  frontLook.set(laneX*LANE_W*0.88,1.42,-0.3);
   // gameplay: behind + above, follows lane gently, FOV kick with speed
   backPos.set(laneX*LANE_W*0.55,4.35+jumpY*0.30,7.7);
   backLook.set(laneX*LANE_W*0.78,1.30+jumpY*0.22,-9);
