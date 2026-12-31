@@ -581,10 +581,10 @@ function buildChaser(kind){
   return {kind,group:g,body,head,jaw,tongue,ears,legs,tailSegs,blob,snapT:rnd(1,3),lunge:0};
 }
 const CHASERS=[
-  Object.assign(buildChaser('wolf'),{s:1.16,x:-0.85,z:0.20,phase:0.0,menu:[-2.30, 3.20],over:[-1.90, 1.20]}),
-  Object.assign(buildChaser('fox'), {s:0.94,x: 0.90,z:0.00,phase:2.1,menu:[ 2.30, 3.00],over:[ 1.90, 1.10]}),
-  Object.assign(buildChaser('fox'), {s:0.84,x:-1.85,z:0.85,phase:4.0,menu:[-3.20, 5.60],over:[-2.70, 2.60]}),
-  Object.assign(buildChaser('wolf'),{s:1.00,x: 1.90,z:1.05,phase:1.2,menu:[ 3.20, 5.80],over:[ 2.70, 2.70]})
+  Object.assign(buildChaser('wolf'),{s:1.16,x:-0.85,z:0.20,phase:0.0,menu:[-1.85, 0.90],over:[-1.90, 1.20]}),
+  Object.assign(buildChaser('fox'), {s:0.94,x: 0.90,z:0.00,phase:2.1,menu:[ 1.65, 0.80],over:[ 1.85, 1.10]}),
+  Object.assign(buildChaser('fox'), {s:0.84,x:-1.85,z:0.85,phase:4.0,menu:[-2.70, 2.80],over:[-2.70, 2.60]}),
+  Object.assign(buildChaser('wolf'),{s:1.00,x: 1.90,z:1.05,phase:1.2,menu:[ 1.95, 2.90],over:[ 2.00, 2.70]})
 ];
 for(const c of CHASERS)c.group.scale.setScalar(c.s);
 let packX=0, packPhase=0, snapSfxCd=0;
@@ -622,6 +622,7 @@ function animateChasers(dt){
     const pounceY=state==='over'?Math.abs(Math.sin(time*5.2+c.phase))*0.34:0;
     const py=(state==='over'?pounceY:prowlY)*(1-e)+gallopY*e;
     c.group.position.set(px,py-0.03,pz);
+    c.group.scale.setScalar(c.s*(1+(1-e)*0.12));
     const chaseYaw=(c.x<0?-0.30:0.30)+Math.sin(time*0.9+c.phase)*0.06;
     let frontYaw;
     if(state==='over'){const dx=-front[0],dz=-front[1];frontYaw=Math.atan2(-dx,-dz);}
@@ -637,7 +638,7 @@ function animateChasers(dt){
     c.body.scale.set(1-stretch*0.4,1-stretch*0.3,1+stretch);
     // head: low and locked on Bolt, snapping when close; sniffing prowl in menu
     const snap=Math.sin(c.lunge*Math.PI);
-    c.head.rotation.x=(0.16+Math.sin(ph+1.1)*0.09+snap*0.38)*runAmt+(1-e)*(state==='over'?-0.05:0.22+Math.sin(time*0.8+c.phase)*0.14);
+    c.head.rotation.x=(0.16+Math.sin(ph+1.1)*0.09+snap*0.38)*runAmt+(1-e)*(state==='over'?-0.05:0.02+Math.sin(time*0.8+c.phase)*0.10);
     c.head.rotation.y=(c.x<0?-0.34:0.34)*runAmt+(1-e)*Math.sin(time*0.55+c.phase*2)*0.30;
     c.head.position.z=-0.98-snap*0.22*runAmt;
     // jaw: panting open while running, snaps shut on lunge, barking on catch
@@ -1540,10 +1541,11 @@ const frontPos=new THREE.Vector3(), frontLook=new THREE.Vector3(0,1.45,-0.4);
 const backPos=new THREE.Vector3(), backLook=new THREE.Vector3();
 function updateCamera(dt){
   const wantBack=(state==='playing'||state==='count'||state==='paused')?1:0;
-  camBlend+=(wantBack-camBlend)*Math.min(1,dt*2.6);
+  camBlend+=(wantBack-camBlend)*Math.min(1,dt*(state==='over'?4.4:2.6));
   const e=camBlend*camBlend*(3-2*camBlend);
   // menu / game-over: front three-quarter so the real bunny face shows
-  frontPos.set(laneX*LANE_W*0.72+Math.sin(time*0.35)*1.15+2.55,2.05+Math.sin(time*0.8)*0.16,-5.5);
+  if(state==='over')frontPos.set(laneX*LANE_W*0.72+1.9,2.65,-6.3);
+  else frontPos.set(laneX*LANE_W*0.72+Math.sin(time*0.35)*0.55+1.7,2.05+Math.sin(time*0.8)*0.16,-5.5);
   frontLook.set(laneX*LANE_W*0.88,1.42,-0.3);
   // gameplay: behind + above (pulled back so the pack fits in frame below Bolt)
   backPos.set(laneX*LANE_W*0.55,4.95+jumpY*0.30,8.9);
