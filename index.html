@@ -174,7 +174,7 @@ renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.12;
 $('gl').appendChild(renderer.domElement);
 const scene=new THREE.Scene();
-scene.fog=new THREE.Fog(0x9fd3f2,34,105);
+scene.fog=new THREE.Fog(0x9fd3f2,38,132);
 const camera=new THREE.PerspectiveCamera(58,9/16,0.1,320);
 camera.position.set(3.4,2.4,-5.6);
 
@@ -410,8 +410,9 @@ const B={}; // animated parts
     B.ears.push(ear);
   }
   // sporty headband
-  const band=new THREE.Mesh(new THREE.TorusGeometry(0.435,0.062,10,30),M.band);
-  band.position.set(0,0.235,0.03); band.rotation.x=Math.PI/2-0.14;
+  const band=new THREE.Mesh(new THREE.TorusGeometry(0.395,0.058,10,30),M.band);
+  band.position.set(0,0.27,0.02); band.rotation.x=Math.PI/2-0.10;
+  band.scale.set(1.02,0.97,1);
   band.castShadow=true; head.add(band);
 
   // scarf: neck ring + flowing tail segments
@@ -601,7 +602,7 @@ for(let i=0;i<12;i++){
 }
 for(let i=0;i<5;i++){
   const hx=-42+i*21+rnd(-5,5), hr=rnd(15,24);
-  const hill=ball(hillMat,hx,-hr*0.55,rnd(52,78),hr,hr*0.6,hr,scene,true);
+  const hill=ball(hillMat,hx,-hr*0.55,rnd(36,52),hr,hr*0.6,hr,scene,true);
   hill.castShadow=false;
 }
 
@@ -834,9 +835,10 @@ const zoneCur={fog:new THREE.Color(ZONES[0].fog),skyTint:new THREE.Color(0xfffff
   grass:new THREE.Color(0xffffff),path:new THREE.Color(0xffffff),hill:new THREE.Color(ZONES[0].hill),
   sunI:ZONES[0].sunI,hemiI:ZONES[0].hemiI,stars:0,sunSpr:.95};
 const _c=new THREE.Color();
+for(const key of['fog','skyTint','sun','hemiSky','hemiGround','grass','path','hill'])zoneCur[key].convertSRGBToLinear();
 function updateZoneVisuals(dt,zi){
   const Z=ZONES[zi], k=Math.min(1,dt*1.4);
-  const lerpC=(cur,hex)=>{cur.lerp(_c.set(hex),k);return cur;};
+  const lerpC=(cur,hex)=>{cur.lerp(_c.set(hex).convertSRGBToLinear(),k);return cur;};
   scene.fog.color.copy(lerpC(zoneCur.fog,Z.fog));
   skyDome.material.color.copy(lerpC(zoneCur.skyTint,Z.skyTint));
   sun.color.copy(lerpC(zoneCur.sun,Z.sun));
@@ -1349,6 +1351,17 @@ function frame(now){
     setTimeout(()=>l.remove(),450);
   }
 }
+(function convertColours(){
+  const seen=new Set();
+  scene.traverse(o=>{
+    const mats=Array.isArray(o.material)?o.material:(o.material?[o.material]:[]);
+    for(const m of mats){
+      if(seen.has(m))continue; seen.add(m);
+      if(m.color)m.color.convertSRGBToLinear();
+      if(m.emissive)m.emissive.convertSRGBToLinear();
+    }
+  });
+})();
 resize(); showMenu();
 requestAnimationFrame(frame);
 
