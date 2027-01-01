@@ -114,7 +114,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </div>
 </div>
 
-<div id="verTag">v6.1</div>
+<div id="verTag">v6.2</div>
 <button class="iconbtn" id="pauseBtn" style="display:none">⏸</button>
 <button class="iconbtn" id="muteBtn">🔊</button>
 <div id="loading"><div class="ring"></div><div>Loading 3D meadow…</div></div>
@@ -1163,6 +1163,8 @@ let danger=0.35, prevDanger=0.35, surgeT=38; // how close the pack is, 0..1
 let squash=0, dustT=0, lastZone=-1, lastMile=0, nearCount=0, time=0, blinkT=2.4, earTwitch=0;
 let objects=[], spawnGap=0, camBlend=0; // camBlend 0=front(menu) 1=behind(game)
 let best=+(localStorage.getItem('boltBunnyBest')||0);
+let bestDist=+(localStorage.getItem('boltBunnyBestDist')||0);
+let maxCombo=0, bestDistWarned=false, bestDistBeaten=false, fovKick=0;
 let bestCarrots=+(localStorage.getItem('boltBunnyCarrots')||0);
 let totalRuns=+(localStorage.getItem('boltBunnyRuns')||0);
 let totalCarrots=+(localStorage.getItem('boltBunnyTotalCarrots')||0);
@@ -1235,7 +1237,7 @@ function showMenu(){
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;shield=false;star=0;magnet=0;multi=0;
   $('menu').classList.remove('hidden'); $('over').classList.add('hidden'); $('pausePanel').classList.add('hidden');
   $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
-  $('menuBest').textContent=best>0?('★ BEST '+best.toLocaleString()+'   🥕 '+bestCarrots):'';
+  $('menuBest').textContent=best>0?('★ BEST '+best.toLocaleString()+'   🥕 '+bestCarrots+(bestDist>0?'   🏁 '+bestDist+'m':'')):'';
   $('menuMission').textContent='🎯 Mission: '+MISSIONS[missionIdx].text;
   $('menuStats').textContent=totalRuns>0?('Runs '+totalRuns+'  •  Total 🥕 '+totalCarrots.toLocaleString()):'Real 3D • 4 zones • Outrun the foxes & wolves!';
 }
@@ -1243,7 +1245,8 @@ function startRun(){
   audio(); sfx.click(); clearObjects();
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;score=0;carrots=0;combo=0;comboTimer=0;
   magnet=0;shield=false;invuln=0;shake=0;star=0;multi=0;revived=false;squash=0;
-  lastZone=-1;lastMile=0;nearCount=0;missionDone=false;
+  lastZone=-1;lastMile=0;nearCount=0;missionDone=false;maxCombo=0;bestDistWarned=false;bestDistBeaten=false;fovKick=0;
+  $('distPill').style.color='';
   danger=0.88; prevDanger=0.88; packShow=0.88; surgeT=rnd(38,52); packX=0; // pack right at his heels at GO!
   speed=14; spawnGap=30;
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pausePanel').classList.add('hidden');
@@ -1266,6 +1269,7 @@ function gameOver(){
   const isBest=finalScore>best;
   if(isBest){best=finalScore;localStorage.setItem('boltBunnyBest',best);}
   if(carrots>bestCarrots){bestCarrots=carrots;localStorage.setItem('boltBunnyCarrots',bestCarrots);}
+  if(Math.floor(dist)>bestDist){bestDist=Math.floor(dist);localStorage.setItem('boltBunnyBestDist',bestDist);}
   if(!revived){totalRuns++;totalCarrots+=carrots;localStorage.setItem('boltBunnyRuns',totalRuns);localStorage.setItem('boltBunnyTotalCarrots',totalCarrots);}
   if(Poki&&Poki.gameplayStop)Poki.gameplayStop();
   setTimeout(()=>{
@@ -1277,7 +1281,8 @@ function gameOver(){
     $('finalCarrots').textContent=carrots;
     $('finalDist').textContent=Math.floor(dist)+'m';
     $('overBest').textContent='★ BEST '+best.toLocaleString();
-    $('overMission').textContent=missionDone?'🎯 Mission complete! Next: '+MISSIONS[missionIdx].text:'🎯 Mission: '+MISSIONS[missionIdx].text;
+    $('overMission').textContent=(missionDone?'🎯 Mission complete! Next: '+MISSIONS[missionIdx].text:'🎯 Mission: '+MISSIONS[missionIdx].text)
+      +'  •  💨 Near misses '+nearCount+'  •  🔥 Best combo x'+maxCombo;
     $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
   },1450);
 }
@@ -1402,6 +1407,14 @@ function update(dt){
   if(zi!==lastZone){ if(lastZone!==-1){banner(ZONES[zi].name,'ZONE '+(zi+1));sfx.zone();} lastZone=zi; }
   const mile=Math.floor(dist/500);
   if(mile>lastMile){lastMile=mile;banner((mile*500)+'m!','KEEP GOING');score+=100;}
+  // best-distance chase: warn as the record nears, celebrate crossing it
+  if(bestDist>120&&!bestDistBeaten){
+    if(!bestDistWarned&&dist>bestDist-60){bestDistWarned=true;floater(new THREE.Vector3(0,4.0,-3),'🏁 BEST IN 60m!','#ffe066');}
+    if(dist>=bestDist){bestDistBeaten=true;score+=200;banner('NEW BEST DISTANCE! 🏁','+200  KEEP RUNNING');sfx.golden();
+      $('distPill').style.color='#ffd93d';
+      for(let i=0;i<3;i++)burst(rnd(-3,3),2.6+i*0.7,-2-i,[0xffd93d,0xff6b9d,0x7ef0e6][i],22,3.4,0.6);}
+  }
+  if(fovKick>0)fovKick=Math.max(0,fovKick-dt*2.6);
   dustT-=dt;
   if(dustT<=0&&jumpY<=0){
     dustT=sliding>0?0.03:0.08;
@@ -1422,7 +1435,7 @@ function update(dt){
     if(!o.passed&&o.z>1.6){
       o.passed=true;
       if(OBSTACLES.includes(o.type)&&Math.abs(o.lane-laneX)<1.05){
-        nearCount++;score+=15*(multi>0?2:1);sfx.near();danger=Math.max(0,danger-0.035);
+        nearCount++;score+=15*(multi>0?2:1);sfx.near();danger=Math.max(0,danger-0.035);fovKick=Math.min(1,fovKick+0.55);
         floater(new THREE.Vector3(laneX*LANE_W,2.9,0),'NEAR MISS +15','#a5f3fc');
       }
     }
@@ -1430,7 +1443,7 @@ function update(dt){
       if(o.type==='carrot'){
         const myH=0.85+jumpY-(sliding>0?0.35:0);
         if(Math.abs(myH-o.h)<0.95||magnet>0){
-          o.hit=true;carrots++;combo++;comboTimer=2.2;danger=Math.max(0,danger-(o.golden?0.02:0.0035));
+          o.hit=true;carrots++;combo++;if(combo>maxCombo)maxCombo=combo;comboTimer=2.2;danger=Math.max(0,danger-(o.golden?0.02:0.0035));
           const cv=(o.golden?100:25+combo*2)*(multi>0?2:1);
           score+=cv;
           if(o.golden)sfx.golden();else sfx.carrot(combo);
@@ -1658,8 +1671,8 @@ function updateCamera(dt){
   // camera sits back while the pack is in frame, then eases closer to Bolt
   // once they are lost behind him (bigger bunny, faster feel, running alone)
   const packCam=(state==='playing'||state==='count')?packShow:1;
-  backPos.set(laneX*LANE_W*0.55,(portrait?5.25+packCam*0.45:4.8+packCam*0.3)+jumpY*0.30,
-              (portrait?9.7+packCam*0.9:8.7+packCam*0.7));
+  backPos.set(laneX*LANE_W*0.55,(portrait?5.25+packCam*0.45:4.8+packCam*0.3)+jumpY*0.30-Math.max(0,squash)*0.16,
+              (portrait?9.7+packCam*0.9:8.7+packCam*0.7)); // landing dip sells the touchdown
   backLook.set(laneX*LANE_W*0.78,1.25+jumpY*0.22,-9);
   camPos.lerpVectors(frontPos,backPos,e);
   camPos.y+=Math.sin(e*Math.PI)*2.4; // arc over Bolt during countdown, pack stays in frame
@@ -1671,7 +1684,8 @@ function updateCamera(dt){
   }
   camera.position.copy(camPos);
   camera.lookAt(camLook);
-  const targetFov=(state==='playing'||state==='count'?(camera.aspect<0.85?66:60):58)+(state==='playing'?Math.max(0,speed-14)*0.55+(star>0?5:0):0);
+  if(e>0.5)camera.rotation.z+=(lane-laneX)*0.045*e; // lean into lane changes
+  const targetFov=(state==='playing'||state==='count'?(camera.aspect<0.85?66:60):58)+(state==='playing'?Math.max(0,speed-14)*0.55+(star>0?5:0)+fovKick*4.5:0);
   if(Math.abs(camera.fov-targetFov)>0.05){
     camera.fov+=(targetFov-camera.fov)*Math.min(1,dt*3);
     camera.updateProjectionMatrix();
@@ -1743,7 +1757,8 @@ requestAnimationFrame(frame);
 window.__bolt={get state(){return state;},get lane(){return lane;},get laneX(){return laneX;},
   get jumpY(){return jumpY;},get sliding(){return sliding;},get dist(){return dist;},
   get score(){return score;},get carrots(){return carrots;},get objects(){return objects.length;},
-  get danger(){return danger;},get buffered(){return buffered;},get combo(){return combo;},get speed(){return speed;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
+  get danger(){return danger;},get buffered(){return buffered;},get combo(){return combo;},get speed(){return speed;},
+  get bestDist(){return bestDist;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
   start:startRun,move,jump,slide,bunny,camera,THREE};
 </script>
 </body>
