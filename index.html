@@ -581,10 +581,10 @@ function buildChaser(kind){
   return {kind,group:g,body,head,jaw,tongue,ears,legs,tailSegs,blob,snapT:rnd(1,3),lunge:0};
 }
 const CHASERS=[
-  Object.assign(buildChaser('wolf'),{s:1.02,x:-1.15,z:0.00,phase:0.0,menu:[-1.85, 0.90],over:[-1.90, 1.20]}),
-  Object.assign(buildChaser('fox'), {s:0.86,x: 1.15,z:0.10,phase:2.1,menu:[ 1.65, 0.80],over:[ 1.85, 1.10]}),
-  Object.assign(buildChaser('fox'), {s:0.78,x:-1.95,z:0.85,phase:4.0,menu:[-0.95, 3.30],over:[-2.70, 2.60],menuBoost:0.40}),
-  Object.assign(buildChaser('wolf'),{s:0.90,x: 1.95,z:0.95,phase:1.2,menu:[ 0.80, 3.50],over:[ 2.00, 2.70],menuBoost:0.40})
+  Object.assign(buildChaser('wolf'),{s:1.02,x:-1.10,z:0.00,phase:0.0,menu:[-1.85, 0.90],over:[-1.90, 1.20]}),
+  Object.assign(buildChaser('fox'), {s:0.86,x: 1.10,z:0.10,phase:2.1,menu:[ 1.65, 0.80],over:[ 1.85, 1.10]}),
+  Object.assign(buildChaser('fox'), {s:0.78,x:-1.85,z:0.85,phase:4.0,menu:[-2.70, 1.90],over:[-2.70, 2.60],menuBoost:0.15}),
+  Object.assign(buildChaser('wolf'),{s:0.90,x: 1.85,z:0.95,phase:1.2,menu:[ 2.70, 2.10],over:[ 2.00, 2.70],menuBoost:0.15})
 ];
 for(const c of CHASERS)c.group.scale.setScalar(c.s);
 let packX=0, packPhase=0, snapSfxCd=0, packVoiceT=5;
@@ -597,7 +597,7 @@ function animateChasers(dt){
   const running=state==='playing'||state==='count';
   const e=camBlend*camBlend*(3-2*camBlend);           // 0 menu front, 1 gameplay behind
   packPhase+=dt*(running?8.5+speed*0.55:2.4);
-  packX+=(laneX*LANE_W*0.22-packX)*Math.min(1,dt*2.6); // flank Bolt, react to lane changes with a lag
+  packX+=(laneX*LANE_W*0.22-packX)*Math.min(1,dt*5.0); // flank Bolt, react to lane changes with a lag
   const groupZ=2.55-danger*1.15;                      // danger .34 (clean run) -> z2.16 beside him in frame; .97 -> z1.43 at his shoulder
   M.amberEye.emissiveIntensity=0.65+danger*1.1;
   if(snapSfxCd>0)snapSfxCd-=dt;
@@ -1259,7 +1259,7 @@ $('reviveBtn').onclick=()=>{
   shield=true; invuln=3; sliding=0; jumpY=0; jumpV=0; laneX=lane;
   danger=0.40; prevDanger=0.40; packX=laneX*LANE_W*0.22; surgeT=rnd(30,44); // pack falls back
   $('over').classList.add('hidden'); $('hud').style.display='flex'; $('pauseBtn').style.display='block'; $('danger').style.display='flex';
-  state='playing'; startMusic(); banner('YOU ESCAPED THE PACK!','SHIELD ON'); sfx.growl(.07,0.2);
+  camBlend=1; state='playing'; startMusic(); banner('YOU ESCAPED THE PACK!','SHIELD ON'); sfx.growl(.07,0.2);
   if(Poki&&Poki.gameplayStart)Poki.gameplayStart();
 };
 $('menuBtn').onclick=()=>{sfx.click();showMenu();};
@@ -1543,7 +1543,7 @@ const frontPos=new THREE.Vector3(), frontLook=new THREE.Vector3(0,1.45,-0.4);
 const backPos=new THREE.Vector3(), backLook=new THREE.Vector3();
 function updateCamera(dt){
   const wantBack=(state==='playing'||state==='count'||state==='paused')?1:0;
-  camBlend+=(wantBack-camBlend)*Math.min(1,dt*(state==='over'?4.4:2.6));
+  camBlend+=(wantBack-camBlend)*Math.min(1,dt*(state==='over'?4.4:state==='count'?3.6:2.6));
   const e=camBlend*camBlend*(3-2*camBlend);
   // menu / game-over: front three-quarter so the real bunny face shows
   if(state==='over')frontPos.set(laneX*LANE_W*0.72+1.9,2.65,-6.3);
