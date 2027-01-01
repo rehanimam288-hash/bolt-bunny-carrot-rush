@@ -57,6 +57,9 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #loading{position:absolute;inset:0;z-index:9;display:flex;flex-direction:column;gap:14px;align-items:center;justify-content:center;background:linear-gradient(180deg,#2b6cb0,#63b3ed 55%,#68b96b);font-weight:900;font-size:20px;text-shadow:0 2px 8px rgba(0,0,0,.4);transition:opacity .4s}
 #loading .ring{width:52px;height:52px;border-radius:50%;border:6px solid rgba(255,255,255,.35);border-top-color:#ffd93d;animation:spin .8s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
+#progWrap{position:absolute;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:46%;height:7px;border-radius:99px;background:rgba(20,8,45,.45);border:1px solid rgba(255,255,255,.35);z-index:4;pointer-events:none;display:none;overflow:hidden}
+#progFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#7ef0e6,#ffd93d,#ff7b54)}
+#verTag{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:5;font-size:11px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.75);text-shadow:0 1px 5px rgba(0,0,0,.6);pointer-events:none}
 .floater{position:absolute;z-index:4;pointer-events:none;font-weight:900;font-size:20px;transform:translate(-50%,-50%);text-shadow:0 2px 0 rgba(90,40,0,.8),0 4px 12px rgba(0,0,0,.5);white-space:nowrap}
 </style>
 </head>
@@ -68,6 +71,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   <div class="pill" id="scorePill">0</div>
   <div class="pill" id="distPill">0m</div>
 </div>
+<div id="progWrap"><div id="progFill"></div></div>
 <div id="vignette"></div><div id="dangerVin"></div><div id="combo"></div><div id="power"></div><div id="banner"></div>
 <div id="danger"><span id="dangerLabel">🐾 PACK</span><div id="dangerBar"><div id="dangerFill"></div></div></div>
 <div id="count" style="display:none"></div>
@@ -110,6 +114,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </div>
 </div>
 
+<div id="verTag">v6.0</div>
 <button class="iconbtn" id="pauseBtn" style="display:none">⏸</button>
 <button class="iconbtn" id="muteBtn">🔊</button>
 <div id="loading"><div class="ring"></div><div>Loading 3D meadow…</div></div>
@@ -126,8 +131,17 @@ const $=id=>document.getElementById(id);
 if(!window.THREE){ $('loading').innerHTML='<div>Could not load the 3D engine.<br>Please check your connection and reload.</div>'; throw new Error('three missing'); }
 
 /* ---------------- Audio (synthesized, no files) ---------------- */
-let AC=null, muted=false, musicTimer=null, musicStep=0;
-function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){} } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
+let AC=null, muted=false, musicTimer=null, musicStep=0, windGain=null, windFilter=null;
+function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}
+  if(AC&&!windGain){ try{ // looping wind, gain follows speed (created once, no files)
+    const len=AC.sampleRate*2, buf=AC.createBuffer(1,len,AC.sampleRate), ch=buf.getChannelData(0);
+    let last=0; for(let i=0;i<len;i++){ const w=Math.random()*2-1; last=(last+0.03*w)/1.03; ch[i]=last*3.2; }
+    const src=AC.createBufferSource(); src.buffer=buf; src.loop=true;
+    windFilter=AC.createBiquadFilter(); windFilter.type='bandpass'; windFilter.frequency.value=520; windFilter.Q.value=0.55;
+    windGain=AC.createGain(); windGain.gain.value=0;
+    src.connect(windFilter).connect(windGain).connect(AC.destination); src.start();
+  }catch(e){} }
+ } if(AC&&AC.state==='suspended')AC.resume(); return AC; }
 function tone(f,d,type,vol,slideTo,delay){
   if(muted||!audio())return;
   const t=AC.currentTime+(delay||0), o=AC.createOscillator(), g=AC.createGain();
@@ -168,6 +182,8 @@ function startMusic(){
     if(st%2===1) noiseHit(.04,.018);
     if(st===0) tone(130,.14,'sine',.11,55);
     tone(ch[[0,1,2,1,2,1,0,1][st]]*2,.24,'sine',.032);
+    if(typeof speed!=='undefined'&&speed>20&&st%2===0) tone(ch[2]*4,.14,'sine',.018); // sparkle arp at high speed
+    if(typeof danger!=='undefined'&&danger>0.68&&(st===0||st===3)) tone(58,.16,'sine',.14,44); // heartbeat when pack is close
     musicStep++;
   },190);
 }
@@ -583,8 +599,8 @@ function buildChaser(kind){
 const CHASERS=[
   Object.assign(buildChaser('wolf'),{s:1.02,x:-1.28,z:0.00,phase:0.0,menu:[-1.15, 0.30],over:[-1.90, 1.20]}),
   Object.assign(buildChaser('fox'), {s:0.86,x: 1.28,z:0.10,phase:2.1,menu:[ 1.15, 0.30],over:[ 1.85, 1.10]}),
-  Object.assign(buildChaser('fox'), {s:0.78,x:-1.85,z:0.85,phase:4.0,menu:[-2.45, 1.20],over:[-2.70, 2.60],menuBoost:0.15}),
-  Object.assign(buildChaser('wolf'),{s:0.90,x: 1.85,z:0.95,phase:1.2,menu:[ 2.45, 1.20],over:[ 2.00, 2.70],menuBoost:0.15})
+  Object.assign(buildChaser('fox'), {s:0.78,x:-1.85,z:0.85,phase:4.0,menu:[-2.52, 0.42],over:[-2.70, 2.60],menuBoost:0.15}),
+  Object.assign(buildChaser('wolf'),{s:0.90,x: 1.85,z:0.95,phase:1.2,menu:[ 2.52, 0.42],over:[ 2.00, 2.70],menuBoost:0.15})
 ];
 for(const c of CHASERS)c.group.scale.setScalar(c.s);
 let packX=0, packPhase=0, snapSfxCd=0, packVoiceT=5, packShow=0.35; // packShow = smoothed on-screen closeness (no pop-in)
@@ -608,7 +624,7 @@ function animateChasers(dt){
   packShow+=Math.max(-showRate*dt,Math.min(showRate*dt,danger-packShow));
   const behind=1-packShow;
   const groupZ=1.58+behind*behind*6.2; // a touch further back so the pack frames Bolt instead of clipping through him
-  const packGone=(state==='playing'||state==='count')&&packShow<=0.02;
+  const packGone=(state==='playing'||state==='count')&&packShow<=0.055;
   const veer=Math.max(0,(0.45-packShow)/0.45); // as they tire they drift out to the sides
   M.amberEye.emissiveIntensity=0.65+danger*1.1;
   if(snapSfxCd>0)snapSfxCd-=dt;
@@ -836,6 +852,58 @@ for(let i=0;i<5;i++){
   const hx=-42+i*21+rnd(-5,5), hr=rnd(15,24);
   const hill=ball(hillMat,hx,-hr*0.55,rnd(36,52),hr,hr*0.6,hr,scene,true);
   hill.castShadow=false;
+}
+
+/* ---------------- Ambient life: butterflies + sky birds ---------------- */
+const butterflies=[];
+for(let i=0;i<7;i++){
+  const g=new THREE.Group();
+  const cols=[0xff6b9d,0xffd93d,0x7ef0e6,0xc084fc,0xff8c42,0xffffff,0xff7b54];
+  const wm=new THREE.MeshStandardMaterial({color:cols[i],roughness:.6,side:THREE.DoubleSide,emissive:cols[i],emissiveIntensity:.18});
+  const wings=[];
+  for(const sd of[-1,1]){
+    const pivot=new THREE.Group(); g.add(pivot);
+    const w=part(GEO.sphereLow,wm,sd*0.17,0,0,0.19,0.025,0.13,pivot,false);
+    w.castShadow=false; wings.push(pivot);
+  }
+  ball(M.eye,0,0,0,0.045,0.045,0.16,g,true).castShadow=false;
+  g.position.set(rnd(-7,7),rnd(1.2,3.2),rnd(-38,-6));
+  scene.add(g);
+  butterflies.push({g,wings,phase:rnd(0,6.28),cx:g.position.x,cy:g.position.y,cz:g.position.z});
+}
+const birds=[];
+for(let i=0;i<6;i++){
+  const g=new THREE.Group();
+  const bm=new THREE.MeshBasicMaterial({color:0x2b3550,side:THREE.DoubleSide});
+  const wings=[];
+  for(const sd of[-1,1]){
+    const pivot=new THREE.Group(); g.add(pivot);
+    const w=part(GEO.box,bm,sd*0.55,0,0,1.1,0.03,0.30,pivot,false);
+    w.castShadow=false; wings.push(pivot);
+  }
+  g.position.set(rnd(-70,70),rnd(20,34),rnd(-120,-55));
+  scene.add(g);
+  birds.push({g,wings,phase:rnd(0,6.28),vx:rnd(2.2,4.2)*(i%2?1:-1)});
+}
+function animateAmbient(dt){
+  for(const b of butterflies){
+    b.cz+=dt*(state==='playing'?speed*0.92:2.0);
+    if(b.cz>8){b.cz=rnd(-42,-30);b.cx=rnd(-7.5,7.5);b.cy=rnd(1.1,3.4);}
+    const t=time*1.7+b.phase;
+    b.g.position.set(b.cx+Math.sin(t*0.9)*1.3, b.cy+Math.sin(t*2.3)*0.45, b.cz+Math.cos(t*0.7)*0.8);
+    b.g.rotation.y=Math.sin(t*0.9)*0.8;
+    const flap=Math.sin(time*22+b.phase)*0.95;
+    b.wings[0].rotation.z=flap; b.wings[1].rotation.z=-flap;
+  }
+  for(const bd of birds){
+    bd.g.position.x+=bd.vx*dt;
+    bd.g.position.y+=Math.sin(time*1.4+bd.phase)*dt*0.7;
+    if(bd.g.position.x>85)bd.g.position.x=-85;
+    if(bd.g.position.x<-85)bd.g.position.x=85;
+    bd.g.rotation.y=bd.vx>0?-Math.PI/2:Math.PI/2;
+    const flap=Math.sin(time*7+bd.phase)*0.55;
+    bd.wings[0].rotation.z=flap; bd.wings[1].rotation.z=-flap;
+  }
 }
 
 /* ---------------- Obstacle / pickup factories ---------------- */
@@ -1127,9 +1195,11 @@ function spawnRow(){
   const r=Math.random();
   const lanes=[-1,0,1].sort(()=>Math.random()-.5);
   if(r<0.34){
-    const l=lanes[0], arc=Math.random()<.42;
-    for(let i=0;i<6;i++)
-      addObject('carrot',l,SPAWN_Z-i*2.6,{h:arc?0.85+Math.sin(i/5*Math.PI)*1.15:0.85,golden:i===5&&Math.random()<.16});
+    const l=lanes[0], arc=Math.random()<.42, zig=!arc&&Math.random()<.45;
+    for(let i=0;i<6;i++){
+      const cl=zig?Math.max(-1,Math.min(1,l+[-0,0,1,1,0,0][i]*(l===1?-1:1))):l; // zigzag trail guides lane changes
+      addObject('carrot',cl,SPAWN_Z-i*2.6,{h:arc?0.85+Math.sin(i/5*Math.PI)*1.15:0.85,golden:i===5&&Math.random()<.16});
+    }
   }else if(r<0.86){
     const types=dist<350?['log','barrier','crate','rock']:['log','barrier','crate','rock','barrel','beehive','puddle','barrel'];
     const n=(dist>250&&Math.random()<.55)?2:1;
@@ -1164,7 +1234,7 @@ function showMenu(){
   state='menu'; stopMusic(); clearObjects(); danger=0.35; packShow=0.35;
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;shield=false;star=0;magnet=0;multi=0;
   $('menu').classList.remove('hidden'); $('over').classList.add('hidden'); $('pausePanel').classList.add('hidden');
-  $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none';
+  $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
   $('menuBest').textContent=best>0?('★ BEST '+best.toLocaleString()+'   🥕 '+bestCarrots):'';
   $('menuMission').textContent='🎯 Mission: '+MISSIONS[missionIdx].text;
   $('menuStats').textContent=totalRuns>0?('Runs '+totalRuns+'  •  Total 🥕 '+totalCarrots.toLocaleString()):'Real 3D • 4 zones • Outrun the foxes & wolves!';
@@ -1177,7 +1247,7 @@ function startRun(){
   danger=0.88; prevDanger=0.88; packShow=0.88; surgeT=rnd(38,52); packX=0; // pack right at his heels at GO!
   speed=14; spawnGap=30;
   $('menu').classList.add('hidden'); $('over').classList.add('hidden'); $('pausePanel').classList.add('hidden');
-  $('hud').style.display='flex'; $('pauseBtn').style.display='block'; $('danger').style.display='flex';
+  $('hud').style.display='flex'; $('pauseBtn').style.display='block'; $('danger').style.display='flex'; $('progWrap').style.display='block';
   state='count';
   if(Poki&&Poki.gameplayStart)Poki.gameplayStart();
   let n=3; const c=$('count'); c.style.display='flex'; c.textContent=n; sfx.count(false);
@@ -1208,7 +1278,7 @@ function gameOver(){
     $('finalDist').textContent=Math.floor(dist)+'m';
     $('overBest').textContent='★ BEST '+best.toLocaleString();
     $('overMission').textContent=missionDone?'🎯 Mission complete! Next: '+MISSIONS[missionIdx].text:'🎯 Mission: '+MISSIONS[missionIdx].text;
-    $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none';
+    $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
   },1450);
 }
 function pauseGame(on){
@@ -1222,13 +1292,15 @@ function move(dir){
   const nl=Math.max(-1,Math.min(1,lane+dir)); // clamped: bunny can NEVER leave the track/screen
   if(nl!==lane){lane=nl;sfx.move();}
 }
+let buffered=null, bufferT=0; // input buffer: a press just before landing still counts
 function jump(){
   if(state!=='playing')return;
   if(jumpY<=0){jumpV=9.2;sliding=0;sfx.jump();burst(laneX*LANE_W,0.25,0.5,0xffffff,8,1.6,0.35);}
+  else{buffered='jump';bufferT=0.18;}
 }
 function slide(){
   if(state!=='playing')return;
-  if(jumpY>0)jumpV=-16;
+  if(jumpY>0){jumpV=-16;buffered='slide';bufferT=0.30;}
   if(sliding<=0)sfx.slide();
   sliding=0.68;
 }
@@ -1242,9 +1314,16 @@ window.addEventListener('keydown',e=>{
   else if(e.key==='p'||e.key==='P'||e.key==='Escape'){ if(state==='playing')pauseGame(true); else if(state==='paused')pauseGame(false); }
   else if(e.key==='Enter'){ if(state==='menu')startRun(); else if(state==='over'&&!$('over').classList.contains('hidden'))startRun(); }
 });
-let tsX=0,tsY=0;
-renderer.domElement.addEventListener('touchstart',e=>{const t=e.changedTouches[0];tsX=t.clientX;tsY=t.clientY;},{passive:true});
+let tsX=0,tsY=0,swiped=false;
+renderer.domElement.addEventListener('touchstart',e=>{const t=e.changedTouches[0];tsX=t.clientX;tsY=t.clientY;swiped=false;},{passive:true});
+renderer.domElement.addEventListener('touchmove',e=>{
+  const t=e.changedTouches[0],dx=t.clientX-tsX,dy=t.clientY-tsY;
+  if(Math.max(Math.abs(dx),Math.abs(dy))<26)return; // fires the moment the swipe crosses, no waiting for lift-off
+  if(Math.abs(dx)>Math.abs(dy))move(dx>0?1:-1); else if(dy<0)jump(); else slide();
+  tsX=t.clientX;tsY=t.clientY;swiped=true; // origin resets so a second swipe chains without lifting the finger
+},{passive:true});
 renderer.domElement.addEventListener('touchend',e=>{
+  if(swiped)return;
   const t=e.changedTouches[0],dx=t.clientX-tsX,dy=t.clientY-tsY;
   if(Math.max(Math.abs(dx),Math.abs(dy))<24){
     const r=stage.getBoundingClientRect(),x=(t.clientX-r.left)/r.width;
@@ -1270,7 +1349,7 @@ $('reviveBtn').onclick=()=>{
   objects=objects.filter(o=>!o.hit);
   shield=true; invuln=3; sliding=0; jumpY=0; jumpV=0; laneX=lane;
   danger=0.34; prevDanger=0.34; packShow=0.34; packX=laneX*LANE_W*0.22; surgeT=rnd(38,54); // pack left behind, soon gone again
-  $('over').classList.add('hidden'); $('hud').style.display='flex'; $('pauseBtn').style.display='block'; $('danger').style.display='flex';
+  $('over').classList.add('hidden'); $('hud').style.display='flex'; $('pauseBtn').style.display='block'; $('danger').style.display='flex'; $('progWrap').style.display='block';
   camBlend=1; state='playing'; startMusic(); banner('YOU ESCAPED THE PACK!','SHIELD ON'); sfx.growl(.07,0.2);
   if(Poki&&Poki.gameplayStart)Poki.gameplayStart();
 };
@@ -1287,11 +1366,15 @@ function update(dt){
   dist+=speed*dt*0.62;
   score+=speed*dt*3.4*(multi>0?2:1);
   runPhase+=dt*(7+speed*0.42);
-  laneX+=(lane-laneX)*Math.min(1,dt*11);
+  laneX+=(lane-laneX)*Math.min(1,dt*13);
   laneX=Math.max(-1,Math.min(1,laneX));
+  if(bufferT>0){bufferT-=dt;if(bufferT<=0)buffered=null;}
   if(jumpY>0||jumpV>0){
     jumpY+=jumpV*dt; jumpV-=23*dt;
-    if(jumpY<=0){jumpY=0;jumpV=0;squash=1;sfx.land();burst(laneX*LANE_W,0.2,0.4,0xffffff,9,1.8,0.4);}
+    if(jumpY<=0){jumpY=0;jumpV=0;squash=1;sfx.land();burst(laneX*LANE_W,0.2,0.4,0xffffff,9,1.8,0.4);
+      if(buffered==='jump'){buffered=null;jumpV=9.2;sliding=0;sfx.jump();}
+      else if(buffered==='slide'){buffered=null;sliding=0.68;}
+    }
   }
   if(sliding>0)sliding-=dt;
   if(magnet>0)magnet-=dt;
@@ -1331,7 +1414,7 @@ function update(dt){
 
   for(const o of objects){
     o.z+=speed*dt;
-    if(o.type==='barrel')o.lane=Math.max(-1,Math.min(1,o.baseLane+Math.sin(time*1.5+o.phase)*0.85));
+    if(o.type==='barrel')o.lane=Math.max(-1,Math.min(1,o.baseLane+Math.sin(time*1.5+o.phase)*0.58));
     if(o.type==='carrot'&&magnet>0&&o.z>-17&&o.z<1.5){
       o.lane+=(laneX-o.lane)*Math.min(1,dt*6.5);
       o.h+=(0.95-o.h)*Math.min(1,dt*5);
@@ -1393,6 +1476,11 @@ function update(dt){
     floater(new THREE.Vector3(0,4.2,-3),'🎯 MISSION DONE +500','#ffd93d');
     if(missionIdx<MISSIONS.length-1){missionIdx++;localStorage.setItem('boltBunnyMission',missionIdx);}
   }
+  $('progFill').style.width=((dist%450)/450*100).toFixed(1)+'%'; // progress to next zone
+  if(combo>=8&&jumpY<=1.6) // rainbow combo trail
+    spawnParticle(laneX*LANE_W+rnd(-.25,.25),0.9+rnd(-.3,.3),0.9,[0xff6b9d,0xffd93d,0x7ef0e6,0xc084fc][Math.floor(time*9)%4],rnd(.35,.55),.5,rnd(-.3,.3),rnd(.2,.8),2.6,-.6,.85);
+  if(speed>21.5&&Math.random()<dt*22) // speed streaks at the edges
+    spawnParticle((Math.random()<.5?-1:1)*rnd(3.4,5.2),rnd(.6,3.4),rnd(-14,-4),0xffffff,rnd(.5,.9),.34,0,0,speed*1.15,0,.30);
   $('scorePill').textContent=Math.floor(score).toLocaleString();
   $('carrotPill').textContent='🥕 '+carrots;
   $('distPill').textContent=Math.floor(dist)+'m';
@@ -1592,9 +1680,16 @@ function updateCamera(dt){
 
 /* ---------------- Main loop ---------------- */
 let last=performance.now(), firstFrame=true;
+let fpsAcc=0,fpsN=0,fpsT=0,qualityStep=0; // adaptive quality: keep it smooth on weaker phones
 function frame(now){
   requestAnimationFrame(frame);
-  const dt=Math.min((now-last)/1000,0.05); last=now;
+  const rawDt=(now-last)/1000;
+  const dt=Math.min(rawDt,0.05); last=now;
+  if(rawDt>0&&rawDt<0.25){fpsAcc+=rawDt;fpsN++;fpsT+=rawDt;
+    if(fpsT>3){ const avg=fpsAcc/fpsN; fpsAcc=0;fpsN=0;fpsT=0;
+      if(avg>0.026&&qualityStep<2){qualityStep++;
+        renderer.setPixelRatio(qualityStep===1?1.25:1.0); resize();}
+    }}
   if(state!=='paused'){
     time+=dt;
     if(state==='playing')update(dt);
@@ -1604,6 +1699,18 @@ function frame(now){
     animateObjects(dt);
     animateBunny(dt);
     animateChasers(dt);
+    animateAmbient(dt);
+    // zone ambience: petals / warm dust / fireflies / snow
+    if(Math.random()<dt*(state==='playing'?7:4)){
+      const zi2=state==='menu'?0:zoneIdx();
+      const amb=[[0xffb7d5,.30,.9],[0xffc98a,.34,.8],[0xb8ff9e,.26,1.2],[0xffffff,.38,.95]][zi2];
+      spawnParticle(rnd(-8,8),rnd(2.2,5.5),rnd(-26,-3),amb[0],rnd(.16,.30),rnd(1.6,2.8),rnd(-.5,.5),-amb[1],rnd(.6,1.6),0,amb[2]);
+    }
+    if(windGain&&AC){ // wind follows speed, silent in menu / when muted
+      const target=(muted||state!=='playing')?0:Math.min(0.055,0.012+Math.max(0,speed-13)*0.0032);
+      windGain.gain.setTargetAtTime(target,AC.currentTime,0.25);
+      windFilter.frequency.setTargetAtTime(420+speed*26,AC.currentTime,0.3);
+    }
     $('dangerVin').style.opacity=state==='playing'?
       (Math.max(0,(danger-0.68)/0.32)*(0.55+0.30*Math.sin(time*6))).toFixed(3):0;
     updateParticles(dt);
@@ -1636,7 +1743,7 @@ requestAnimationFrame(frame);
 window.__bolt={get state(){return state;},get lane(){return lane;},get laneX(){return laneX;},
   get jumpY(){return jumpY;},get sliding(){return sliding;},get dist(){return dist;},
   get score(){return score;},get carrots(){return carrots;},get objects(){return objects.length;},
-  get danger(){return danger;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
+  get danger(){return danger;},get buffered(){return buffered;},get combo(){return combo;},get speed(){return speed;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
   start:startRun,move,jump,slide,bunny,camera,THREE};
 </script>
 </body>
