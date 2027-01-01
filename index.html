@@ -40,6 +40,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 .pill{background:rgba(20,8,45,.55);border:1.5px solid rgba(255,255,255,.35);border-radius:999px;padding:7px 16px;font-weight:900;font-size:18px;backdrop-filter:blur(4px);text-shadow:0 1px 4px rgba(0,0,0,.5)}
 #scorePill{font-size:22px}
 #combo{position:absolute;top:64px;left:50%;transform:translateX(-50%);font-weight:900;font-size:20px;color:#ffd93d;text-shadow:0 2px 0 #7c2d12,0 4px 14px rgba(0,0,0,.5);z-index:4;pointer-events:none;opacity:0;transition:opacity .2s;white-space:nowrap}
+#comboBarWrap{position:absolute;top:92px;left:50%;transform:translateX(-50%);width:118px;height:6px;border-radius:99px;background:rgba(20,8,45,.45);border:1px solid rgba(255,255,255,.35);z-index:4;pointer-events:none;opacity:0;transition:opacity .2s;overflow:hidden}
+#comboBarFill{height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#ff7b35,#ffd93d)}
 #power{position:absolute;top:64px;right:14px;z-index:4;font-weight:900;font-size:15px;color:#7ef0e6;text-shadow:0 2px 8px rgba(0,0,0,.65);pointer-events:none;text-align:right}
 .iconbtn{position:absolute;z-index:6;width:46px;height:46px;border-radius:50%;border:1.5px solid rgba(255,255,255,.4);background:rgba(20,8,45,.55);color:#fff;font-size:20px;cursor:pointer;backdrop-filter:blur(4px)}
 #muteBtn{bottom:calc(14px + env(safe-area-inset-bottom));right:14px}
@@ -72,7 +74,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   <div class="pill" id="distPill">0m</div>
 </div>
 <div id="progWrap"><div id="progFill"></div></div>
-<div id="vignette"></div><div id="dangerVin"></div><div id="combo"></div><div id="power"></div><div id="banner"></div>
+<div id="vignette"></div><div id="dangerVin"></div><div id="combo"></div><div id="comboBarWrap"><div id="comboBarFill"></div></div><div id="power"></div><div id="banner"></div>
 <div id="danger"><span id="dangerLabel">🐾 PACK</span><div id="dangerBar"><div id="dangerFill"></div></div></div>
 <div id="count" style="display:none"></div>
 
@@ -88,7 +90,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
     <div><b>↓</b> / Swipe down — Slide</div>
   </div>
   <div class="best" id="menuBest"></div>
-  <div class="mission" id="menuMission"></div><div class="mission" id="menuStats"></div>
+  <div class="mission" id="menuMission"></div><div class="mission" id="menuDaily"></div><div class="mission" id="menuStats"></div>
 </div>
 
 <div class="panel center hidden" id="over">
@@ -114,7 +116,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </div>
 </div>
 
-<div id="verTag">v6.2</div>
+<div id="verTag">v6.3</div>
 <button class="iconbtn" id="pauseBtn" style="display:none">⏸</button>
 <button class="iconbtn" id="muteBtn">🔊</button>
 <div id="loading"><div class="ring"></div><div>Loading 3D meadow…</div></div>
@@ -1066,7 +1068,27 @@ function makePowerup(type){
   g.userData.ring=ring;
   return g;
 }
-const FACTORY={log:makeLog,barrier:makeBarrier,crate:makeCrate,rock:makeRock,barrel:makeBarrel,beehive:makeBeehive,puddle:makePuddle};
+function makeArch(){ // checkpoint gate every 250m — run through it, no collision
+  const g=new THREE.Group();
+  for(const sx of[-3.55,3.55]){
+    part(GEO.cyl,M.wood,sx,2.35,0,0.30,4.7,0.30,g);
+    ball(M.gold,sx,4.85,0,0.30,0.30,0.30,g,true);
+    part(GEO.box,M.red,sx,0.55,0,0.72,1.1,0.72,g);
+  }
+  const beam=part(GEO.box,M.wood,0,4.62,0,7.7,0.42,0.42,g);
+  const sign=part(GEO.box,M.scarf,0,4.62,0.24,2.5,0.62,0.06,g,false);
+  const emb=part(GEO.cone,M.carrot,0,4.62,0.34,0.20,0.52,0.20,g,false); emb.rotation.x=Math.PI;
+  ball(M.carrotTop,0,4.98,0.34,0.16,0.10,0.16,g,true);
+  g.userData.flags=[];
+  const flagCols=[0xff6b9d,0xffd93d,0x7ef0e6,0xff7b35,0xc084fc];
+  for(let i=0;i<9;i++){
+    const fm=new THREE.MeshStandardMaterial({color:flagCols[i%5],roughness:.7,side:THREE.DoubleSide});
+    const f=part(GEO.cone,fm,-3.2+i*0.8,4.18,0,0.30,0.55,0.05,g,false);
+    f.rotation.x=Math.PI; g.userData.flags.push(f);
+  }
+  return g;
+}
+const FACTORY={log:makeLog,barrier:makeBarrier,crate:makeCrate,rock:makeRock,barrel:makeBarrel,beehive:makeBeehive,puddle:makePuddle,arch:makeArch};
 const OBSTACLES=['log','barrier','crate','rock','barrel','beehive','puddle'];
 
 /* ---------------- Particles (sprite pool) ---------------- */
@@ -1128,7 +1150,8 @@ const ZONES=[
  {name:'GREEN MEADOW',fog:0x9fd3f2,skyTint:0xffffff,sun:0xfff2d8,sunI:1.55,hemiSky:0xcfe8ff,hemiGround:0x5d8a4a,hemiI:.85,grass:0xffffff,path:0xffffff,hill:0x4a7c59,stars:0,sunSpr:.95},
  {name:'SUNSET CANYON',fog:0xf2b183,skyTint:0xffc9a3,sun:0xffb37a,sunI:1.35,hemiSky:0xffd9b8,hemiGround:0x8a5a3a,hemiI:.7,grass:0xe8b07a,path:0xf5d7ae,hill:0xa65a3a,stars:0,sunSpr:1},
  {name:'MOONLIT FOREST',fog:0x2a3565,skyTint:0x46539c,sun:0xaec4ff,sunI:.75,hemiSky:0x5a6cb5,hemiGround:0x1d3a2e,hemiI:.55,grass:0x5a7a68,path:0x8a7a68,hill:0x173d33,stars:.95,sunSpr:.12},
- {name:'SNOWY PEAKS',fog:0xcfe4f7,skyTint:0xeaf4ff,sun:0xffffff,sunI:1.45,hemiSky:0xeaf4ff,hemiGround:0xa9c4d9,hemiI:.95,grass:0xeaf6ff,path:0xc9d9e8,hill:0x7aa8c9,stars:0,sunSpr:.8}
+ {name:'SNOWY PEAKS',fog:0xcfe4f7,skyTint:0xeaf4ff,sun:0xffffff,sunI:1.45,hemiSky:0xeaf4ff,hemiGround:0xa9c4d9,hemiI:.95,grass:0xeaf6ff,path:0xc9d9e8,hill:0x7aa8c9,stars:0,sunSpr:.8},
+ {name:'AUTUMN GROVE',fog:0xf6c98f,skyTint:0xffd9ad,sun:0xffcf9e,sunI:1.4,hemiSky:0xffe3c2,hemiGround:0x7a4a26,hemiI:.78,grass:0xd98a4a,path:0xe8c39a,hill:0x9c5a2e,stars:0,sunSpr:.95}
 ];
 const zoneCur={fog:new THREE.Color(ZONES[0].fog),skyTint:new THREE.Color(0xffffff),sun:new THREE.Color(ZONES[0].sun),
   hemiSky:new THREE.Color(ZONES[0].hemiSky),hemiGround:new THREE.Color(ZONES[0].hemiGround),
@@ -1179,6 +1202,19 @@ const MISSIONS=[
 ];
 let missionIdx=Math.min(+(localStorage.getItem('boltBunnyMission')||0),MISSIONS.length-1);
 let missionDone=false;
+let nextGate=250, gatesPassed=0; // checkpoint arch every 250m
+const DAILY=[
+  {text:'Collect 40 carrots in one run',check:()=>carrots>=40},
+  {text:'Run 1,000m in one run',check:()=>dist>=1000},
+  {text:'Reach a x12 carrot combo',check:()=>combo>=12},
+  {text:'5 near misses in one run',check:()=>nearCount>=5},
+  {text:'Score 6,000 points',check:()=>score>=6000},
+  {text:'Pass 3 checkpoint gates',check:()=>gatesPassed>=3},
+  {text:'Collect 70 carrots in one run',check:()=>carrots>=70}
+];
+const _today=new Date(), dailyKey=_today.getFullYear()+'-'+(_today.getMonth()+1)+'-'+_today.getDate();
+const dailyIdx=Math.floor(_today.getTime()/86400000)%DAILY.length;
+let dailyDone=localStorage.getItem('boltBunnyDaily')===dailyKey;
 const LANE_W=2.2, SPAWN_Z=-78;
 
 /* ---------------- Spawning (always leaves a free lane) ---------------- */
@@ -1239,13 +1275,14 @@ function showMenu(){
   $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
   $('menuBest').textContent=best>0?('★ BEST '+best.toLocaleString()+'   🥕 '+bestCarrots+(bestDist>0?'   🏁 '+bestDist+'m':'')):'';
   $('menuMission').textContent='🎯 Mission: '+MISSIONS[missionIdx].text;
-  $('menuStats').textContent=totalRuns>0?('Runs '+totalRuns+'  •  Total 🥕 '+totalCarrots.toLocaleString()):'Real 3D • 4 zones • Outrun the foxes & wolves!';
+  $('menuDaily').textContent=dailyDone?'📅 Daily done ✓ — naya challenge kal!':'📅 Daily: '+DAILY[dailyIdx].text+'  (+750)';
+  $('menuStats').textContent=totalRuns>0?('Runs '+totalRuns+'  •  Total 🥕 '+totalCarrots.toLocaleString()):'Real 3D • 5 zones • Outrun the foxes & wolves!';
 }
 function startRun(){
   audio(); sfx.click(); clearObjects();
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;score=0;carrots=0;combo=0;comboTimer=0;
   magnet=0;shield=false;invuln=0;shake=0;star=0;multi=0;revived=false;squash=0;
-  lastZone=-1;lastMile=0;nearCount=0;missionDone=false;maxCombo=0;bestDistWarned=false;bestDistBeaten=false;fovKick=0;
+  lastZone=-1;lastMile=0;nearCount=0;missionDone=false;nextGate=250;gatesPassed=0;maxCombo=0;bestDistWarned=false;bestDistBeaten=false;fovKick=0;
   $('distPill').style.color='';
   danger=0.88; prevDanger=0.88; packShow=0.88; surgeT=rnd(38,52); packX=0; // pack right at his heels at GO!
   speed=14; spawnGap=30;
@@ -1424,6 +1461,7 @@ function update(dt){
   if(star>0)burst(laneX*LANE_W,1.1,0.3,[0xffd93d,0xff6b9d,0x7ef0e6][Math.floor(Math.random()*3)],2,1.6,0.4);
   spawnGap-=speed*dt;
   if(spawnGap<=0){spawnRow();spawnGap=Math.max(13.5,21-speed*0.24)+Math.random()*5.5;}
+  if(dist>=nextGate-48){addObject('arch',0,SPAWN_Z,{gate:nextGate});nextGate+=250;} // gate reaches Bolt at ~its metre mark
 
   for(const o of objects){
     o.z+=speed*dt;
@@ -1434,12 +1472,15 @@ function update(dt){
     }
     if(!o.passed&&o.z>1.6){
       o.passed=true;
+      if(o.type==='arch'){gatesPassed++;const gv=100*(multi>0?2:1);score+=gv;sfx.golden();
+        floater(new THREE.Vector3(0,4.6,0),'🏁 '+o.gate+'m GATE +'+gv,'#ffe066');
+        for(let i=0;i<3;i++)burst(-2.4+i*2.4,3.6,-1,[0xffd93d,0xff6b9d,0x7ef0e6][i],16,3.0,0.5);}
       if(OBSTACLES.includes(o.type)&&Math.abs(o.lane-laneX)<1.05){
         nearCount++;score+=15*(multi>0?2:1);sfx.near();danger=Math.max(0,danger-0.035);fovKick=Math.min(1,fovKick+0.55);
         floater(new THREE.Vector3(laneX*LANE_W,2.9,0),'NEAR MISS +15','#a5f3fc');
       }
     }
-    if(!o.hit&&Math.abs(o.z)<0.78&&Math.abs(o.lane-laneX)<0.52){
+    if(o.type!=='arch'&&!o.hit&&Math.abs(o.z)<0.78&&Math.abs(o.lane-laneX)<0.52){ // gates never collide
       if(o.type==='carrot'){
         const myH=0.85+jumpY-(sliding>0?0.35:0);
         if(Math.abs(myH-o.h)<0.95||magnet>0){
@@ -1489,6 +1530,11 @@ function update(dt){
     floater(new THREE.Vector3(0,4.2,-3),'🎯 MISSION DONE +500','#ffd93d');
     if(missionIdx<MISSIONS.length-1){missionIdx++;localStorage.setItem('boltBunnyMission',missionIdx);}
   }
+  if(!dailyDone&&DAILY[dailyIdx].check()){
+    dailyDone=true;localStorage.setItem('boltBunnyDaily',dailyKey);score+=750;sfx.power();sfx.golden();
+    banner('DAILY DONE! 📅','+750  '+DAILY[dailyIdx].text.toUpperCase());
+    for(let i=0;i<3;i++)burst(rnd(-3,3),3.0+i*0.6,-2-i,[0xffd93d,0x7ef0e6,0xff6b9d][i],20,3.4,0.55);
+  }
   $('progFill').style.width=((dist%450)/450*100).toFixed(1)+'%'; // progress to next zone
   if(combo>=8&&jumpY<=1.6) // rainbow combo trail
     spawnParticle(laneX*LANE_W+rnd(-.25,.25),0.9+rnd(-.3,.3),0.9,[0xff6b9d,0xffd93d,0x7ef0e6,0xc084fc][Math.floor(time*9)%4],rnd(.35,.55),.5,rnd(-.3,.3),rnd(.2,.8),2.6,-.6,.85);
@@ -1499,6 +1545,8 @@ function update(dt){
   $('distPill').textContent=Math.floor(dist)+'m';
   const cEl=$('combo');
   if(combo>=3){cEl.textContent='🔥 x'+combo+' COMBO';cEl.style.opacity=1;}else cEl.style.opacity=0;
+  $('comboBarWrap').style.opacity=combo>=3?1:0;
+  $('comboBarFill').style.width=Math.max(0,Math.min(100,comboTimer/2.2*100))+'%';
   $('power').innerHTML=(star>0?'★ STAR '+Math.ceil(star)+'s<br>':'')+(multi>0?'✖2 '+Math.ceil(multi)+'s<br>':'')+(magnet>0?'🧲 '+Math.ceil(magnet)+'s<br>':'')+(shield?'🛡 SHIELD':'');
 }
 
@@ -1545,6 +1593,8 @@ function animateObjects(dt){
         bee.position.set(Math.cos(a)*0.95,1.75+Math.sin(time*7+i*2)*0.22,Math.sin(a)*0.95);
         bee.rotation.y=-a;
       });
+    }else if(o.type==='arch'){
+      (m.userData.flags||[]).forEach((f,i)=>{f.rotation.y=Math.sin(time*6+i*0.9)*0.55;});
     }else if(o.type==='puddle'){
       (m.userData.ripples||[]).forEach((r,i)=>{
         const k=((time*0.7+i*0.5+o.phase)%1);
@@ -1717,7 +1767,7 @@ function frame(now){
     // zone ambience: petals / warm dust / fireflies / snow
     if(Math.random()<dt*(state==='playing'?7:4)){
       const zi2=state==='menu'?0:zoneIdx();
-      const amb=[[0xffb7d5,.30,.9],[0xffc98a,.34,.8],[0xb8ff9e,.26,1.2],[0xffffff,.38,.95]][zi2];
+      const amb=[[0xffb7d5,.30,.9],[0xffc98a,.34,.8],[0xb8ff9e,.26,1.2],[0xffffff,.38,.95],[0xff9a3d,.42,.95]][zi2]; // petals/dust/fireflies/snow/autumn leaves
       spawnParticle(rnd(-8,8),rnd(2.2,5.5),rnd(-26,-3),amb[0],rnd(.16,.30),rnd(1.6,2.8),rnd(-.5,.5),-amb[1],rnd(.6,1.6),0,amb[2]);
     }
     if(windGain&&AC){ // wind follows speed, silent in menu / when muted
@@ -1758,7 +1808,7 @@ window.__bolt={get state(){return state;},get lane(){return lane;},get laneX(){r
   get jumpY(){return jumpY;},get sliding(){return sliding;},get dist(){return dist;},
   get score(){return score;},get carrots(){return carrots;},get objects(){return objects.length;},
   get danger(){return danger;},get buffered(){return buffered;},get combo(){return combo;},get speed(){return speed;},
-  get bestDist(){return bestDist;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
+  get bestDist(){return bestDist;},get gatesPassed(){return gatesPassed;},get dailyDone(){return dailyDone;},get dailyIdx(){return dailyIdx;},get zoneCount(){return ZONES.length;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
   start:startRun,move,jump,slide,bunny,camera,THREE};
 </script>
 </body>
