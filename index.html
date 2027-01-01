@@ -581,10 +581,10 @@ function buildChaser(kind){
   return {kind,group:g,body,head,jaw,tongue,ears,legs,tailSegs,blob,snapT:rnd(1,3),lunge:0};
 }
 const CHASERS=[
-  Object.assign(buildChaser('wolf'),{s:1.16,x:-1.40,z:0.00,phase:0.0,menu:[-1.85, 0.90],over:[-1.90, 1.20]}),
-  Object.assign(buildChaser('fox'), {s:0.94,x: 1.40,z:0.10,phase:2.1,menu:[ 1.65, 0.80],over:[ 1.85, 1.10]}),
-  Object.assign(buildChaser('fox'), {s:0.84,x:-2.40,z:0.85,phase:4.0,menu:[-0.95, 3.30],over:[-2.70, 2.60],menuBoost:0.40}),
-  Object.assign(buildChaser('wolf'),{s:1.00,x: 2.40,z:0.95,phase:1.2,menu:[ 0.80, 3.50],over:[ 2.00, 2.70],menuBoost:0.40})
+  Object.assign(buildChaser('wolf'),{s:1.02,x:-1.15,z:0.00,phase:0.0,menu:[-1.85, 0.90],over:[-1.90, 1.20]}),
+  Object.assign(buildChaser('fox'), {s:0.86,x: 1.15,z:0.10,phase:2.1,menu:[ 1.65, 0.80],over:[ 1.85, 1.10]}),
+  Object.assign(buildChaser('fox'), {s:0.78,x:-1.95,z:0.85,phase:4.0,menu:[-0.95, 3.30],over:[-2.70, 2.60],menuBoost:0.40}),
+  Object.assign(buildChaser('wolf'),{s:0.90,x: 1.95,z:0.95,phase:1.2,menu:[ 0.80, 3.50],over:[ 2.00, 2.70],menuBoost:0.40})
 ];
 for(const c of CHASERS)c.group.scale.setScalar(c.s);
 let packX=0, packPhase=0, snapSfxCd=0, packVoiceT=5;
@@ -597,8 +597,8 @@ function animateChasers(dt){
   const running=state==='playing'||state==='count';
   const e=camBlend*camBlend*(3-2*camBlend);           // 0 menu front, 1 gameplay behind
   packPhase+=dt*(running?8.5+speed*0.55:2.4);
-  packX+=(laneX*LANE_W*0.35-packX)*Math.min(1,dt*2.6); // flank Bolt, react to lane changes with a lag
-  const groupZ=3.02-danger*1.50;                      // danger .34 (clean run) -> z2.51 still fully in frame; .97 -> z1.57 right beside him
+  packX+=(laneX*LANE_W*0.22-packX)*Math.min(1,dt*2.6); // flank Bolt, react to lane changes with a lag
+  const groupZ=2.55-danger*1.15;                      // danger .34 (clean run) -> z2.16 beside him in frame; .97 -> z1.43 at his shoulder
   M.amberEye.emissiveIntensity=0.65+danger*1.1;
   if(snapSfxCd>0)snapSfxCd-=dt;
   if(state==='playing'){packVoiceT-=dt;if(packVoiceT<=0){packVoiceT=rnd(6,11);if(danger>0.62)sfx.bark(.07,0,0.9);else sfx.growl(.05);}}
@@ -614,7 +614,7 @@ function animateChasers(dt){
     const lungeZ=-Math.sin(c.lunge*Math.PI)*0.42;
     // positions: menu lurk / game-over pounce ring <-> chase formation
     const front=state==='over'?c.over:c.menu;
-    const spread=1-Math.abs(laneX)*0.20;                 // formation tightens at edge lanes so nobody leaves the frame
+    const spread=1-Math.abs(laneX)*0.30;                 // formation tightens at edge lanes so nobody leaves the frame
     const chaseX=Math.max(-3.05,Math.min(3.05,packX+c.x*spread+Math.sin(time*0.9+c.phase)*0.13));
     const chaseZ=groupZ+c.z+lungeZ+Math.sin(time*0.7+c.phase*1.7)*0.18; // each one surges near/far, never drops away
     const px=front[0]+(chaseX-front[0])*e;
@@ -1257,7 +1257,7 @@ $('reviveBtn').onclick=()=>{
   for(const o of objects) if(o.z>-34){scene.remove(o.mesh);o.hit=true;}
   objects=objects.filter(o=>!o.hit);
   shield=true; invuln=3; sliding=0; jumpY=0; jumpV=0; laneX=lane;
-  danger=0.40; prevDanger=0.40; packX=laneX*LANE_W*0.35; surgeT=rnd(30,44); // pack falls back
+  danger=0.40; prevDanger=0.40; packX=laneX*LANE_W*0.22; surgeT=rnd(30,44); // pack falls back
   $('over').classList.add('hidden'); $('hud').style.display='flex'; $('pauseBtn').style.display='block'; $('danger').style.display='flex';
   state='playing'; startMusic(); banner('YOU ESCAPED THE PACK!','SHIELD ON'); sfx.growl(.07,0.2);
   if(Poki&&Poki.gameplayStart)Poki.gameplayStart();
