@@ -116,7 +116,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </div>
 </div>
 
-<div id="verTag">v6.3</div>
+<div id="verTag">v6.4</div>
 <button class="iconbtn" id="pauseBtn" style="display:none">⏸</button>
 <button class="iconbtn" id="muteBtn">🔊</button>
 <div id="loading"><div class="ring"></div><div>Loading 3D meadow…</div></div>
@@ -133,7 +133,7 @@ const $=id=>document.getElementById(id);
 if(!window.THREE){ $('loading').innerHTML='<div>Could not load the 3D engine.<br>Please check your connection and reload.</div>'; throw new Error('three missing'); }
 
 /* ---------------- Audio (synthesized, no files) ---------------- */
-let AC=null, muted=false, musicTimer=null, musicStep=0, windGain=null, windFilter=null;
+let AC=null, muted=localStorage.getItem('boltBunnyMuted')==='1', musicTimer=null, musicStep=0, windGain=null, windFilter=null;
 function audio(){ if(!AC){ try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}
   if(AC&&!windGain){ try{ // looping wind, gain follows speed (created once, no files)
     const len=AC.sampleRate*2, buf=AC.createBuffer(1,len,AC.sampleRate), ch=buf.getChannelData(0);
@@ -1182,6 +1182,7 @@ let state='menu'; // menu | count | playing | paused | over
 let lane=0, laneX=0, jumpY=0, jumpV=0, sliding=0, runPhase=0;
 let speed=0, dist=0, score=0, carrots=0, combo=0, comboTimer=0;
 let magnet=0, shield=false, invuln=0, shake=0, star=0, multi=0, revived=false;
+let fever=0, feverCount=0, hintStep=0; // FEVER: x15 combo -> 6s double score
 let danger=0.35, prevDanger=0.35, surgeT=38; // how close the pack is, 0..1
 let squash=0, dustT=0, lastZone=-1, lastMile=0, nearCount=0, time=0, blinkT=2.4, earTwitch=0;
 let objects=[], spawnGap=0, camBlend=0; // camBlend 0=front(menu) 1=behind(game)
@@ -1191,6 +1192,7 @@ let maxCombo=0, bestDistWarned=false, bestDistBeaten=false, fovKick=0;
 let bestCarrots=+(localStorage.getItem('boltBunnyCarrots')||0);
 let totalRuns=+(localStorage.getItem('boltBunnyRuns')||0);
 let totalCarrots=+(localStorage.getItem('boltBunnyTotalCarrots')||0);
+const scoreMult=()=>(multi>0?2:1)*(fever>0?2:1);
 const zoneIdx=()=>Math.floor(dist/450)%ZONES.length;
 const MISSIONS=[
   {text:'Collect 25 carrots in one run',check:()=>carrots>=25},
@@ -1270,7 +1272,7 @@ function banner(main,sub){
 }
 function showMenu(){
   state='menu'; stopMusic(); clearObjects(); danger=0.35; packShow=0.35;
-  lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;shield=false;star=0;magnet=0;multi=0;
+  lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;shield=false;star=0;magnet=0;multi=0;fever=0;
   $('menu').classList.remove('hidden'); $('over').classList.add('hidden'); $('pausePanel').classList.add('hidden');
   $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
   $('menuBest').textContent=best>0?('★ BEST '+best.toLocaleString()+'   🥕 '+bestCarrots+(bestDist>0?'   🏁 '+bestDist+'m':'')):'';
@@ -1281,7 +1283,7 @@ function showMenu(){
 function startRun(){
   audio(); sfx.click(); clearObjects();
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;score=0;carrots=0;combo=0;comboTimer=0;
-  magnet=0;shield=false;invuln=0;shake=0;star=0;multi=0;revived=false;squash=0;
+  magnet=0;shield=false;invuln=0;shake=0;star=0;multi=0;revived=false;squash=0;fever=0;feverCount=0;hintStep=0;
   lastZone=-1;lastMile=0;nearCount=0;missionDone=false;nextGate=250;gatesPassed=0;maxCombo=0;bestDistWarned=false;bestDistBeaten=false;fovKick=0;
   $('distPill').style.color='';
   danger=0.88; prevDanger=0.88; packShow=0.88; surgeT=rnd(38,52); packX=0; // pack right at his heels at GO!
@@ -1319,7 +1321,7 @@ function gameOver(){
     $('finalDist').textContent=Math.floor(dist)+'m';
     $('overBest').textContent='★ BEST '+best.toLocaleString();
     $('overMission').textContent=(missionDone?'🎯 Mission complete! Next: '+MISSIONS[missionIdx].text:'🎯 Mission: '+MISSIONS[missionIdx].text)
-      +'  •  💨 Near misses '+nearCount+'  •  🔥 Best combo x'+maxCombo;
+      +'  •  💨 Near misses '+nearCount+'  •  🔥 Best combo x'+maxCombo+(feverCount>0?'  •  🔥 FEVER x'+feverCount:'');
     $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
   },1450);
 }
@@ -1399,14 +1401,15 @@ $('menuBtn').onclick=()=>{sfx.click();showMenu();};
 $('quitBtn').onclick=()=>{sfx.click();showMenu();};
 $('resumeBtn').onclick=()=>pauseGame(false);
 $('pauseBtn').onclick=()=>pauseGame(true);
-$('muteBtn').onclick=()=>{muted=!muted;$('muteBtn').textContent=muted?'🔇':'🔊';if(muted)stopMusic();else if(state==='playing')startMusic();};
+$('muteBtn').textContent=muted?'🔇':'🔊';
+$('muteBtn').onclick=()=>{muted=!muted;localStorage.setItem('boltBunnyMuted',muted?'1':'0');$('muteBtn').textContent=muted?'🔇':'🔊';if(muted)stopMusic();else if(state==='playing')startMusic();};
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&state==='playing')pauseGame(true);});
 
 /* ---------------- Update ---------------- */
 function update(dt){
   speed=Math.min(14+dist*0.0085,27);
   dist+=speed*dt*0.62;
-  score+=speed*dt*3.4*(multi>0?2:1);
+  score+=speed*dt*3.4*scoreMult();
   runPhase+=dt*(7+speed*0.42);
   laneX+=(lane-laneX)*Math.min(1,dt*13);
   laneX=Math.max(-1,Math.min(1,laneX));
@@ -1422,6 +1425,7 @@ function update(dt){
   if(magnet>0)magnet-=dt;
   if(star>0)star-=dt;
   if(multi>0)multi-=dt;
+  if(fever>0)fever-=dt;
   if(invuln>0)invuln-=dt;
   if(squash>0)squash-=dt*4.5;
   if(comboTimer>0){comboTimer-=dt;if(comboTimer<=0)combo=0;}
@@ -1440,6 +1444,11 @@ function update(dt){
   $('dangerFill').style.width=Math.round(danger*100)+'%';
   $('dangerLabel').textContent=danger<0.18?'✓ PACK LOST':'🐾 PACK';
   $('danger').style.opacity=danger<0.18?0.55:1;
+  if(totalRuns<2){ // gentle first-run hints, never block the view
+    if(hintStep===0&&dist>130){hintStep=1;floater(new THREE.Vector3(0,4.2,-3),'⬅ ➡ SWIPE = MOVE','#a5f3fc');}
+    else if(hintStep===1&&dist>260){hintStep=2;floater(new THREE.Vector3(0,4.2,-3),'⬆ JUMP logs  •  ⬇ SLIDE branches','#a5f3fc');}
+    else if(hintStep===2&&dist>420){hintStep=3;floater(new THREE.Vector3(0,4.2,-3),'🥕 x15 combo = 🔥 FEVER','#ffd93d');}
+  }
   const zi=zoneIdx();
   if(zi!==lastZone){ if(lastZone!==-1){banner(ZONES[zi].name,'ZONE '+(zi+1));sfx.zone();} lastZone=zi; }
   const mile=Math.floor(dist/500);
@@ -1472,11 +1481,11 @@ function update(dt){
     }
     if(!o.passed&&o.z>1.6){
       o.passed=true;
-      if(o.type==='arch'){gatesPassed++;const gv=100*(multi>0?2:1);score+=gv;sfx.golden();
+      if(o.type==='arch'){gatesPassed++;const gv=100*scoreMult();score+=gv;sfx.golden();
         floater(new THREE.Vector3(0,4.6,0),'🏁 '+o.gate+'m GATE +'+gv,'#ffe066');
         for(let i=0;i<3;i++)burst(-2.4+i*2.4,3.6,-1,[0xffd93d,0xff6b9d,0x7ef0e6][i],16,3.0,0.5);}
       if(OBSTACLES.includes(o.type)&&Math.abs(o.lane-laneX)<1.05){
-        nearCount++;score+=15*(multi>0?2:1);sfx.near();danger=Math.max(0,danger-0.035);fovKick=Math.min(1,fovKick+0.55);
+        nearCount++;score+=15*scoreMult();sfx.near();danger=Math.max(0,danger-0.035);fovKick=Math.min(1,fovKick+0.55);
         floater(new THREE.Vector3(laneX*LANE_W,2.9,0),'NEAR MISS +15','#a5f3fc');
       }
     }
@@ -1485,10 +1494,12 @@ function update(dt){
         const myH=0.85+jumpY-(sliding>0?0.35:0);
         if(Math.abs(myH-o.h)<0.95||magnet>0){
           o.hit=true;carrots++;combo++;if(combo>maxCombo)maxCombo=combo;comboTimer=2.2;danger=Math.max(0,danger-(o.golden?0.02:0.0035));
-          const cv=(o.golden?100:25+combo*2)*(multi>0?2:1);
+          const cv=(o.golden?100:25+combo*2)*scoreMult();
           score+=cv;
           if(o.golden)sfx.golden();else sfx.carrot(combo);
           if(combo===5||combo===10||combo===20)banner('x'+combo+' COMBO!','ON FIRE');
+          if(combo>=15&&fever<=0){fever=6;feverCount++;banner('🔥 FEVER! 🔥','DOUBLE SCORE — 6 SECONDS');sfx.power();sfx.golden();
+            for(let i=0;i<3;i++)burst(rnd(-2.4,2.4),2.8+i*0.6,-1,[0xff7b35,0xffd93d,0xff6b9d][i],20,3.4,0.55);}
           burst(o.lane*LANE_W,o.h,0,o.golden?0xffe066:0xffb340,9,2.2,0.38);
           floater(new THREE.Vector3(o.lane*LANE_W,o.h+0.9,0),(o.golden?'GOLDEN +':'+')+cv,o.golden?'#ffe066':'#ffd93d');
         }
@@ -1536,7 +1547,7 @@ function update(dt){
     for(let i=0;i<3;i++)burst(rnd(-3,3),3.0+i*0.6,-2-i,[0xffd93d,0x7ef0e6,0xff6b9d][i],20,3.4,0.55);
   }
   $('progFill').style.width=((dist%450)/450*100).toFixed(1)+'%'; // progress to next zone
-  if(combo>=8&&jumpY<=1.6) // rainbow combo trail
+  if((combo>=8||fever>0)&&jumpY<=1.6) // rainbow combo / fever trail
     spawnParticle(laneX*LANE_W+rnd(-.25,.25),0.9+rnd(-.3,.3),0.9,[0xff6b9d,0xffd93d,0x7ef0e6,0xc084fc][Math.floor(time*9)%4],rnd(.35,.55),.5,rnd(-.3,.3),rnd(.2,.8),2.6,-.6,.85);
   if(speed>21.5&&Math.random()<dt*22) // speed streaks at the edges
     spawnParticle((Math.random()<.5?-1:1)*rnd(3.4,5.2),rnd(.6,3.4),rnd(-14,-4),0xffffff,rnd(.5,.9),.34,0,0,speed*1.15,0,.30);
@@ -1547,7 +1558,7 @@ function update(dt){
   if(combo>=3){cEl.textContent='🔥 x'+combo+' COMBO';cEl.style.opacity=1;}else cEl.style.opacity=0;
   $('comboBarWrap').style.opacity=combo>=3?1:0;
   $('comboBarFill').style.width=Math.max(0,Math.min(100,comboTimer/2.2*100))+'%';
-  $('power').innerHTML=(star>0?'★ STAR '+Math.ceil(star)+'s<br>':'')+(multi>0?'✖2 '+Math.ceil(multi)+'s<br>':'')+(magnet>0?'🧲 '+Math.ceil(magnet)+'s<br>':'')+(shield?'🛡 SHIELD':'');
+  $('power').innerHTML=(fever>0?'🔥 FEVER ✖2 '+Math.ceil(fever)+'s<br>':'')+(star>0?'★ STAR '+Math.ceil(star)+'s<br>':'')+(multi>0?'✖2 '+Math.ceil(multi)+'s<br>':'')+(magnet>0?'🧲 '+Math.ceil(magnet)+'s<br>':'')+(shield?'🛡 SHIELD':'');
 }
 
 /* ---------------- World scroll + object animation ---------------- */
@@ -1808,7 +1819,7 @@ window.__bolt={get state(){return state;},get lane(){return lane;},get laneX(){r
   get jumpY(){return jumpY;},get sliding(){return sliding;},get dist(){return dist;},
   get score(){return score;},get carrots(){return carrots;},get objects(){return objects.length;},
   get danger(){return danger;},get buffered(){return buffered;},get combo(){return combo;},get speed(){return speed;},
-  get bestDist(){return bestDist;},get gatesPassed(){return gatesPassed;},get dailyDone(){return dailyDone;},get dailyIdx(){return dailyIdx;},get zoneCount(){return ZONES.length;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
+  get bestDist(){return bestDist;},get gatesPassed(){return gatesPassed;},get dailyDone(){return dailyDone;},get dailyIdx(){return dailyIdx;},get zoneCount(){return ZONES.length;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get fever(){return fever;},get feverCount(){return feverCount;},get hintStep(){return hintStep;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
   start:startRun,move,jump,slide,bunny,camera,THREE};
 </script>
 </body>
