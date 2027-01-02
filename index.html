@@ -62,6 +62,8 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
 #progWrap{position:absolute;top:calc(58px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:46%;height:7px;border-radius:99px;background:rgba(20,8,45,.45);border:1px solid rgba(255,255,255,.35);z-index:4;pointer-events:none;display:none;overflow:hidden}
 #progFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#7ef0e6,#ffd93d,#ff7b54)}
 #verTag{position:absolute;bottom:calc(10px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:5;font-size:11px;font-weight:800;letter-spacing:2px;color:rgba(255,255,255,.75);text-shadow:0 1px 5px rgba(0,0,0,.6);pointer-events:none}
+#bestBarWrap{height:10px;border-radius:99px;background:rgba(255,255,255,.22);overflow:hidden;margin:8px 4px 2px}
+#bestBarFill{height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#7ef0e6,#ffd93d,#ff7b54);transition:width .8s ease}
 .floater{position:absolute;z-index:4;pointer-events:none;font-weight:900;font-size:20px;transform:translate(-50%,-50%);text-shadow:0 2px 0 rgba(90,40,0,.8),0 4px 12px rgba(0,0,0,.5);white-space:nowrap}
 </style>
 </head>
@@ -101,7 +103,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
       <div><span id="finalCarrots">0</span><label>CARROTS</label></div>
       <div><span id="finalDist">0m</span><label>DISTANCE</label></div>
     </div>
-    <div class="best" id="overBest"></div>
+    <div class="best" id="overBest"></div><div id="bestBarWrap"><div id="bestBarFill"></div></div><div class="mission" id="overUnlock"></div>
     <div class="mission" id="overMission"></div>
     <button class="btn" id="reviveBtn" style="background:linear-gradient(180deg,#b388ff,#7c4dff);box-shadow:0 6px 0 #4527a0,0 14px 28px rgba(0,0,0,.4)">♥ REVIVE (1 free)</button><br>
     <button class="btn" id="againBtn">↻ RUN AGAIN</button><br>
@@ -116,7 +118,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </div>
 </div>
 
-<div id="verTag">v6.4</div>
+<div id="verTag">v6.5</div>
 <button class="iconbtn" id="pauseBtn" style="display:none">⏸</button>
 <button class="iconbtn" id="muteBtn">🔊</button>
 <div id="loading"><div class="ring"></div><div>Loading 3D meadow…</div></div>
@@ -1076,7 +1078,7 @@ function makeArch(){ // checkpoint gate every 250m — run through it, no collis
     part(GEO.box,M.red,sx,0.55,0,0.72,1.1,0.72,g);
   }
   const beam=part(GEO.box,M.wood,0,4.62,0,7.7,0.42,0.42,g);
-  const sign=part(GEO.box,M.scarf,0,4.62,0.24,2.5,0.62,0.06,g,false);
+  const sign=part(GEO.box,M.red,0,4.62,0.24,2.5,0.62,0.06,g,false);
   const emb=part(GEO.cone,M.carrot,0,4.62,0.34,0.20,0.52,0.20,g,false); emb.rotation.x=Math.PI;
   ball(M.carrotTop,0,4.98,0.34,0.16,0.10,0.16,g,true);
   g.userData.flags=[];
@@ -1270,6 +1272,10 @@ function banner(main,sub){
   clearTimeout(bannerTimer);
   bannerTimer=setTimeout(()=>b.classList.remove('show'),1900);
 }
+/* Scarf unlocks by lifetime carrots — cosmetic reward, no purchases */
+const SCARVES=[{at:0,name:'Ruby Red',hex:0xb81c34},{at:200,name:'Sky Blue',hex:0x1c6fb8},{at:500,name:'Royal Purple',hex:0x7c2db8},{at:1000,name:'Champion Gold',hex:0xd99a12}];
+function scarfTier(tc){let t=0;SCARVES.forEach((s,i)=>{if(tc>=s.at)t=i;});return t;}
+function applyScarf(){const t=scarfTier(totalCarrots);M.scarf.color.setHex(SCARVES[t].hex).convertSRGBToLinear();return t;}
 function showMenu(){
   state='menu'; stopMusic(); clearObjects(); danger=0.35; packShow=0.35;
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;shield=false;star=0;magnet=0;multi=0;fever=0;
@@ -1278,7 +1284,8 @@ function showMenu(){
   $('menuBest').textContent=best>0?('★ BEST '+best.toLocaleString()+'   🥕 '+bestCarrots+(bestDist>0?'   🏁 '+bestDist+'m':'')):'';
   $('menuMission').textContent='🎯 Mission: '+MISSIONS[missionIdx].text;
   $('menuDaily').textContent=dailyDone?'📅 Daily done ✓ — naya challenge kal!':'📅 Daily: '+DAILY[dailyIdx].text+'  (+750)';
-  $('menuStats').textContent=totalRuns>0?('Runs '+totalRuns+'  •  Total 🥕 '+totalCarrots.toLocaleString()):'Real 3D • 5 zones • Outrun the foxes & wolves!';
+  const st=applyScarf();
+  $('menuStats').textContent=totalRuns>0?('Runs '+totalRuns+'  •  Total 🥕 '+totalCarrots.toLocaleString()+'  •  🧣 '+SCARVES[st].name+(st<SCARVES.length-1?' (next scarf at '+SCARVES[st+1].at+' 🥕)':' ★')):'Real 3D • 5 zones • Outrun the foxes & wolves!';
 }
 function startRun(){
   audio(); sfx.click(); clearObjects();
@@ -1309,7 +1316,9 @@ function gameOver(){
   if(isBest){best=finalScore;localStorage.setItem('boltBunnyBest',best);}
   if(carrots>bestCarrots){bestCarrots=carrots;localStorage.setItem('boltBunnyCarrots',bestCarrots);}
   if(Math.floor(dist)>bestDist){bestDist=Math.floor(dist);localStorage.setItem('boltBunnyBestDist',bestDist);}
+  const tierBefore=scarfTier(totalCarrots);
   if(!revived){totalRuns++;totalCarrots+=carrots;localStorage.setItem('boltBunnyRuns',totalRuns);localStorage.setItem('boltBunnyTotalCarrots',totalCarrots);}
+  const tierAfter=applyScarf(); const unlocked=tierAfter>tierBefore?SCARVES[tierAfter]:null;
   if(Poki&&Poki.gameplayStop)Poki.gameplayStop();
   setTimeout(()=>{
     if(state!=='over')return;
@@ -1319,7 +1328,9 @@ function gameOver(){
     $('finalScore').textContent=finalScore.toLocaleString();
     $('finalCarrots').textContent=carrots;
     $('finalDist').textContent=Math.floor(dist)+'m';
-    $('overBest').textContent='★ BEST '+best.toLocaleString();
+    $('overBest').textContent=isBest?'★ NEW BEST '+best.toLocaleString()+' ★':('★ BEST '+best.toLocaleString()+'  •  '+(best-finalScore).toLocaleString()+' to beat it!');
+    requestAnimationFrame(()=>{$('bestBarFill').style.width=(best>0?Math.min(100,Math.round(finalScore/best*100)):100)+'%';});
+    $('overUnlock').textContent=unlocked?('🧣 NEW SCARF UNLOCKED: '+unlocked.name+'!'):'';
     $('overMission').textContent=(missionDone?'🎯 Mission complete! Next: '+MISSIONS[missionIdx].text:'🎯 Mission: '+MISSIONS[missionIdx].text)
       +'  •  💨 Near misses '+nearCount+'  •  🔥 Best combo x'+maxCombo+(feverCount>0?'  •  🔥 FEVER x'+feverCount:'');
     $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
@@ -1819,7 +1830,7 @@ window.__bolt={get state(){return state;},get lane(){return lane;},get laneX(){r
   get jumpY(){return jumpY;},get sliding(){return sliding;},get dist(){return dist;},
   get score(){return score;},get carrots(){return carrots;},get objects(){return objects.length;},
   get danger(){return danger;},get buffered(){return buffered;},get combo(){return combo;},get speed(){return speed;},
-  get bestDist(){return bestDist;},get gatesPassed(){return gatesPassed;},get dailyDone(){return dailyDone;},get dailyIdx(){return dailyIdx;},get zoneCount(){return ZONES.length;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get fever(){return fever;},get feverCount(){return feverCount;},get hintStep(){return hintStep;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
+  get bestDist(){return bestDist;},get gatesPassed(){return gatesPassed;},get dailyDone(){return dailyDone;},get dailyIdx(){return dailyIdx;},get zoneCount(){return ZONES.length;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get fever(){return fever;},get feverCount(){return feverCount;},get scarfTier(){return scarfTier(totalCarrots);},get totalCarrots(){return totalCarrots;},get hintStep(){return hintStep;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
   start:startRun,move,jump,slide,bunny,camera,THREE};
 </script>
 </body>
