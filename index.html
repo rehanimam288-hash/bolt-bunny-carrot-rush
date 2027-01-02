@@ -118,7 +118,7 @@ canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
   </div>
 </div>
 
-<div id="verTag">v6.7</div>
+<div id="verTag">v6.8</div>
 <button class="iconbtn" id="pauseBtn" style="display:none">⏸</button>
 <button class="iconbtn" id="muteBtn">🔊</button>
 <div id="loading"><div class="ring"></div><div>Loading 3D meadow…</div></div>
@@ -1195,7 +1195,7 @@ let magnet=0, shield=false, invuln=0, shake=0, star=0, multi=0, revived=false;
 let fever=0, feverCount=0, hintStep=0; // FEVER: x15 combo -> 6s double score
 let slowmo=0, effSpeed=0, countedCarrots=0, runCounted=false; // slow-mo clock power-up; countedCarrots = lifetime-counted part of this run
 let danger=0.35, prevDanger=0.35, surgeT=38; // how close the pack is, 0..1
-let squash=0, dustT=0, lastZone=-1, lastMile=0, nearCount=0, nearStreak=0, bestNearStreak=0, time=0, blinkT=2.4, earTwitch=0;
+let squash=0, dustT=0, lastZone=-1, lastMile=0, nearCount=0, nearStreak=0, bestNearStreak=0, tricks=0, time=0, blinkT=2.4, earTwitch=0;
 let objects=[], spawnGap=0, camBlend=0; // camBlend 0=front(menu) 1=behind(game)
 let best=+(localStorage.getItem('boltBunnyBest')||0);
 let bestDist=+(localStorage.getItem('boltBunnyBestDist')||0);
@@ -1211,7 +1211,9 @@ const MISSIONS=[
   {text:'Reach a x10 carrot combo',check:()=>combo>=10},
   {text:'Score 5,000 points',check:()=>score>=5000},
   {text:'Run 1,500m in one run',check:()=>dist>=1500},
-  {text:'Collect 60 carrots in one run',check:()=>carrots>=60}
+  {text:'Collect 60 carrots in one run',check:()=>carrots>=60},
+  {text:'Do 5 tricks in one run (big air / slick slide)',check:()=>tricks>=5},
+  {text:'Run 2,500m in one run',check:()=>dist>=2500}
 ];
 let missionIdx=Math.min(+(localStorage.getItem('boltBunnyMission')||0),MISSIONS.length-1);
 let missionDone=false;
@@ -1223,7 +1225,8 @@ const DAILY=[
   {text:'5 near misses in one run',check:()=>nearCount>=5},
   {text:'Score 6,000 points',check:()=>score>=6000},
   {text:'Pass 3 checkpoint gates',check:()=>gatesPassed>=3},
-  {text:'Collect 70 carrots in one run',check:()=>carrots>=70}
+  {text:'Collect 70 carrots in one run',check:()=>carrots>=70},
+  {text:'8 tricks in one run (big air / slick slide)',check:()=>tricks>=8}
 ];
 const _today=new Date(), dailyKey=_today.getFullYear()+'-'+(_today.getMonth()+1)+'-'+_today.getDate();
 const dailyIdx=Math.floor(_today.getTime()/86400000)%DAILY.length;
@@ -1300,7 +1303,7 @@ function startRun(){
   audio(); sfx.click(); clearObjects();
   lane=0;laneX=0;jumpY=0;jumpV=0;sliding=0;dist=0;score=0;carrots=0;combo=0;comboTimer=0;
   magnet=0;shield=false;invuln=0;shake=0;star=0;multi=0;revived=false;squash=0;fever=0;feverCount=0;hintStep=0;slowmo=0;countedCarrots=0;runCounted=false;
-  lastZone=-1;lastMile=0;nearCount=0;nearStreak=0;bestNearStreak=0;missionDone=false;nextGate=250;gatesPassed=0;maxCombo=0;bestDistWarned=false;bestDistBeaten=false;fovKick=0;
+  lastZone=-1;lastMile=0;nearCount=0;nearStreak=0;bestNearStreak=0;tricks=0;missionDone=false;nextGate=250;gatesPassed=0;maxCombo=0;bestDistWarned=false;bestDistBeaten=false;fovKick=0;
   $('distPill').style.color='';
   danger=0.88; prevDanger=0.88; packShow=0.88; surgeT=rnd(38,52); packX=0; // pack right at his heels at GO!
   speed=14; spawnGap=30;
@@ -1341,7 +1344,7 @@ function gameOver(){
     requestAnimationFrame(()=>{$('bestBarFill').style.width=(best>0?Math.min(100,Math.round(finalScore/best*100)):100)+'%';});
     $('overUnlock').textContent=unlocked?('🧣 NEW SCARF UNLOCKED: '+unlocked.name+'!'):'';
     $('overMission').textContent=(missionDone?'🎯 Mission complete! Next: '+MISSIONS[missionIdx].text:'🎯 Mission: '+MISSIONS[missionIdx].text)
-      +'  •  💨 Near misses '+nearCount+(bestNearStreak>=2?' (streak x'+bestNearStreak+')':'')+'  •  🔥 Best combo x'+maxCombo+(feverCount>0?'  •  🔥 FEVER x'+feverCount:'');
+      +'  •  💨 Near misses '+nearCount+(bestNearStreak>=2?' (streak x'+bestNearStreak+')':'')+'  •  🔥 Best combo x'+maxCombo+(feverCount>0?'  •  🔥 FEVER x'+feverCount:'')+(tricks>0?'  •  🕊 Tricks '+tricks:'');
     $('over').classList.remove('hidden'); $('hud').style.display='none'; $('pauseBtn').style.display='none'; $('danger').style.display='none'; $('progWrap').style.display='none';
   },1450);
 }
@@ -1544,6 +1547,14 @@ function update(dt){
         if(o.type==='log'||o.type==='rock'||o.type==='barrel'||o.type==='puddle')safe=jumpY>0.72;
         else if(o.type==='barrier'||o.type==='beehive')safe=sliding>0;
         else if(o.type==='crate')safe=false;
+        if(safe&&!o.tricked){ // skill tricks: high jump over / clean slide under
+          const bigAir=(o.type==='log'||o.type==='rock'||o.type==='barrel'||o.type==='puddle')&&jumpY>1.05;
+          const slick=(o.type==='barrier'||o.type==='beehive')&&sliding>0;
+          if(bigAir||slick){o.tricked=true;tricks++;
+            const tp=(bigAir?30:20)*scoreMult();score+=tp;sfx.near();fovKick=Math.min(1,fovKick+0.3);
+            floater(new THREE.Vector3(laneX*LANE_W,3.2,0),(bigAir?'🕊 BIG AIR +':'💨 SLICK SLIDE +')+tp,bigAir?'#ffe066':'#a5f3fc');
+            burst(laneX*LANE_W,1.6,-0.5,bigAir?0xffe066:0x7ef0e6,10,2.4,0.4);}
+        }
         if(!safe&&star>0){
           o.hit=true;score+=100;shake=Math.max(shake,0.28);sfx.smash();
           floater(new THREE.Vector3(laneX*LANE_W,3.0,0),'SMASH +100','#ffd93d');
@@ -2000,7 +2011,7 @@ window.__bolt={get state(){return state;},get lane(){return lane;},get laneX(){r
   get jumpY(){return jumpY;},get sliding(){return sliding;},get dist(){return dist;},
   get score(){return score;},get carrots(){return carrots;},get objects(){return objects.length;},
   get danger(){return danger;},get buffered(){return buffered;},get combo(){return combo;},get speed(){return speed;},
-  get bestDist(){return bestDist;},get gatesPassed(){return gatesPassed;},get dailyDone(){return dailyDone;},get dailyIdx(){return dailyIdx;},get zoneCount(){return ZONES.length;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get nearStreak(){return nearStreak;},get bestNearStreak(){return bestNearStreak;},get shield(){return shield;},get fever(){return fever;},get feverCount(){return feverCount;},get scarfTier(){return scarfTier(totalCarrots);},get totalCarrots(){return totalCarrots;},get hintStep(){return hintStep;},get slowmo(){return slowmo;},get effSpeed(){return effSpeed;},get countedCarrots(){return countedCarrots;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
+  get bestDist(){return bestDist;},get gatesPassed(){return gatesPassed;},get dailyDone(){return dailyDone;},get dailyIdx(){return dailyIdx;},get zoneCount(){return ZONES.length;},get bestDistBeaten(){return bestDistBeaten;},get maxCombo(){return maxCombo;},get nearCount(){return nearCount;},get nearStreak(){return nearStreak;},get bestNearStreak(){return bestNearStreak;},get shield(){return shield;},get fever(){return fever;},get feverCount(){return feverCount;},get scarfTier(){return scarfTier(totalCarrots);},get totalCarrots(){return totalCarrots;},get hintStep(){return hintStep;},get tricks(){return tricks;},get slowmo(){return slowmo;},get effSpeed(){return effSpeed;},get countedCarrots(){return countedCarrots;},get pack(){return CHASERS.map(c=>({kind:c.kind,x:+c.group.position.x.toFixed(2),y:+c.group.position.y.toFixed(2),z:+c.group.position.z.toFixed(2),visible:c.group.visible}));},
   start:startRun,move,jump,slide,bunny,camera,THREE};
 </script>
 </body>
